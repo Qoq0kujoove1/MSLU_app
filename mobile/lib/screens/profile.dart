@@ -1,0 +1,261 @@
+// «Профиль»: карта, справка, контакты, уведомления, оформление, безопасность (раздел 10).
+import 'package:flutter/material.dart' show Material, MaterialType, TextField, InputDecoration;
+import 'package:flutter/widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../theme/tokens.dart';
+import '../ui/panels.dart';
+import '../ui/shell.dart';
+import '../ui/widgets.dart';
+import 'forms.dart';
+import 'home.dart';
+import 'map.dart';
+
+/// Пароль меняется только на сайте МГЛУ — адрес уточнить у ИТ МГЛУ.
+const msluPasswordUrl = 'https://lk.mslu.example/password';
+
+const notifySettings = [('Замены и отмены', 'schedule_changes'), ('Новые оценки', 'new_grades'), ('Дедлайны ДЗ', 'homework_updates'), ('Объявления', 'announcements')];
+const themes = [('system', 'Как в системе'), ('light', 'Светлая'), ('dark', 'Тёмная')];
+
+/// Аватар: буква на выбранном цвете (цвет хранится на устройстве).
+/// Фото с сервера (/api/v1/me/avatar) и его загрузка — следующий этап (нужен выбор фото из галереи).
+class Avatar extends StatelessWidget {
+  const Avatar({super.key, this.size = 44});
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final idx = int.tryParse(app.pref('avatar-c', '0')) ?? 0;
+    final letter = (app.me?.name.isNotEmpty ?? false) ? app.me!.name[0] : '?';
+    return Container(
+      width: size, height: size, alignment: Alignment.center,
+      decoration: BoxDecoration(color: idx == 0 ? context.c.blue : AppColors.avatar[idx.clamp(0, 5)], shape: BoxShape.circle),
+      child: Text(letter, style: Fonts.serif(size * .4, color: const Color(0xFFFFFFFF))),
+    );
+  }
+}
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool edit = false;
+  final phone = TextEditingController(), mail = TextEditingController();
+  String err = '';
+
+  @override
+  void dispose() { phone.dispose(); mail.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app, c = context.c, me = app.me;
+    Widget row(String icon, String t, VoidCallback onTap, {Color? color, bool chev = true}) => Press(
+          scale: .975, onTap: onTap, label: t,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(children: [
+              Ic(icon, color: color ?? c.ink), const SizedBox(width: 12),
+              Expanded(child: Text(t, style: Fonts.sans(15, w: color != null ? 600 : 400, color: color ?? c.ink))),
+              if (chev) Ic('chev', size: 18, color: c.ink3),
+            ]),
+          ),
+        );
+    Widget kv(String icon, String k, String v) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(children: [
+            Ic(icon, color: c.ink3), const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(k, style: Fonts.sans(12.5, color: c.ink3)),
+              Text(v, style: Fonts.sans(15.5, w: 600, color: c.ink)),
+            ]),
+          ]),
+        );
+
+    return ScreenScroll(children: [
+      const TitleHeader('Профиль', bell: false),
+      CardBox(
+        child: Row(children: [
+          Press(
+            label: 'Сменить аватар', onTap: () => openAvatar(context),
+            child: Stack(clipBehavior: Clip.none, children: [
+              const Avatar(size: 64),
+              Positioned(right: -2, bottom: -2, child: Container(width: 26, height: 26, alignment: Alignment.center,
+                  decoration: BoxDecoration(color: c.card, shape: BoxShape.circle, border: Border.all(color: c.line)), child: Ic('edit', size: 14, color: c.blue))),
+            ]),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(me?.name ?? '', style: Fonts.serif(20, color: c.ink)),
+              Text('${me?.groupLine ?? ''}\n${me?.program ?? ''}', style: Fonts.sans(13.5, color: c.ink2, height: 1.35)),
+            ]),
+          ),
+        ]),
+      ),
+      ListBox(children: [row('map', 'Карта корпусов', () => openMap(context, null)), row('doc', 'Справка об обучении', () => openCertificate(context))]),
+      SecHead('Контакты', link: edit ? null : 'Изменить', onLink: () => setState(() { edit = true; err = ''; phone.text = me?.phone ?? ''; mail.text = me?.contactEmail ?? ''; })),
+      if (edit)
+        CardBox(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Field(label: 'Телефон', controller: phone, keyboard: TextInputType.phone),
+            Field(label: 'Почта', controller: mail, keyboard: TextInputType.emailAddress),
+            if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(err, style: Fonts.sans(13.5, w: 600, color: c.bad))),
+            Row(children: [
+              Expanded(child: Btn('Сохранить', onTap: () async {
+                final e = await app.saveContacts(phone.text.trim(), mail.text.trim());
+                if (!mounted) return;
+                if (e != null) { setState(() => err = e); } else { setState(() => edit = false); app.say('Контакты сохранены'); }
+              })),
+              const SizedBox(width: 8),
+              Expanded(child: Btn('Отмена', ghost: true, onTap: () => setState(() => edit = false))),
+            ]),
+          ]),
+        )
+      else
+        ListBox(margin: EdgeInsets.zero, children: [kv('phone', 'Телефон', (me?.phone.isEmpty ?? true) ? 'не указан' : me!.phone), kv('mail', 'Почта', me?.contactEmail ?? '')]),
+      const SecHead('Уведомления'),
+      ListBox(margin: EdgeInsets.zero, children: [
+        for (final (t, k) in notifySettings)
+          Semantics(
+            toggled: app.settings[k] ?? false,
+            child: Press(
+              scale: .975, label: t,
+              onTap: () { haptic(); app.setSetting(k, !(app.settings[k] ?? false)); },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(children: [Expanded(child: Text(t, style: Fonts.sans(15, color: c.ink))), Switch2(on: app.settings[k] ?? false)]),
+              ),
+            ),
+          ),
+      ]),
+      const SecHead('Оформление'),
+      Seg(items: themes, value: app.theme, onChanged: (v) => app.setPref('theme', v), margin: const EdgeInsets.only(bottom: 10)),
+      ListBox(margin: EdgeInsets.zero, children: [
+        Press(
+          scale: .975, label: 'Иконка приложения', onTap: () => openIcons(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(children: [
+              ClipRRect(borderRadius: BorderRadius.circular(7), child: AppIcon(app.icon, size: 26)),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Иконка приложения', style: Fonts.sans(15, color: c.ink))),
+              Text(appIconNames[app.icon] ?? '', style: Fonts.sans(14, color: c.ink3)), const SizedBox(width: 6),
+              Ic('chev', size: 18, color: c.ink3),
+            ]),
+          ),
+        ),
+      ]),
+      const SecHead('Безопасность'),
+      ListBox(margin: EdgeInsets.zero, children: [
+        row('lock', 'Сменить пароль на сайте МГЛУ', () {
+          app.say('Откроется страница смены пароля на сайте МГЛУ');
+          launchUrl(Uri.parse(msluPasswordUrl), mode: LaunchMode.externalApplication);
+        }),
+        row('logout', 'Выйти на этом устройстве', () => app.signOut(), color: c.bad, chev: false),
+      ]),
+      Hint('Пароль общий с учётной записью МГЛУ и меняется только на сайте вуза.', pad: const EdgeInsets.fromLTRB(4, 8, 4, 0)),
+    ]);
+  }
+}
+
+/// Поле ввода с подписью сверху.
+class Field extends StatelessWidget {
+  const Field({super.key, required this.label, required this.controller, this.keyboard, this.hint, this.obscure = false, this.suffix, this.bad = false, this.onChanged, this.autofill});
+  final String label;
+  final TextEditingController controller;
+  final TextInputType? keyboard;
+  final String? hint;
+  final bool obscure, bad;
+  final Widget? suffix;
+  final ValueChanged<String>? onChanged;
+  final Iterable<String>? autofill;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: Fonts.sans(13, w: 500, color: c.ink2)),
+        const SizedBox(height: 6),
+        Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.only(left: 14),
+          decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(12), border: Border.all(color: bad ? c.bad : c.line, width: 1.5)),
+          child: Row(children: [
+            Expanded(
+              child: Material(
+                type: MaterialType.transparency,
+                child: TextField(
+                  controller: controller, obscureText: obscure, keyboardType: keyboard, autofillHints: autofill, onChanged: onChanged,
+                  style: Fonts.sans(16, color: c.ink), cursorColor: c.blue,
+                  decoration: InputDecoration.collapsed(hintText: hint, hintStyle: Fonts.sans(16, color: c.ink3)),
+                ),
+              ),
+            ),
+            if (suffix != null) suffix! else const SizedBox(width: 14),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Панель выбора иконки: меняет знак и акцентный цвет. На устройстве — альтернативная иконка
+/// (iOS setAlternateIconName, Android activity-alias) — подключим при сборке под платформы.
+void openIcons(BuildContext context) {
+  context.panels.open('Иконка приложения', (context) {
+    final app = context.app, c = context.c;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+      Hint('Знак «М» в пузыре в разных стилях. Акцентный цвет приложения подстраивается под иконку.', pad: const EdgeInsets.only(bottom: 14)),
+      GridView.count(
+        crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: .82,
+        children: [
+          for (final e in appIconNames.entries)
+            Press(
+              label: e.value,
+              onTap: () { haptic(); app.setPref('icon', e.key); app.say('Иконка: ${e.value}'); },
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(T.rMd), border: Border.all(color: app.icon == e.key ? c.blue : const Color(0x00000000), width: 2)),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  ClipRRect(borderRadius: BorderRadius.circular(14), child: AppIcon(e.key, size: 60)),
+                  const SizedBox(height: 8),
+                  Text(e.value, textAlign: TextAlign.center, style: Fonts.sans(13, w: app.icon == e.key ? 600 : 400, color: app.icon == e.key ? c.ink : c.ink2)),
+                ]),
+              ),
+            ),
+        ],
+      ),
+    ]);
+  });
+}
+
+/// Аватар: цвет буквы. Фото — следующий этап.
+void openAvatar(BuildContext context) {
+  context.panels.open('Фото профиля', (context) {
+    final app = context.app, c = context.c, cur = int.tryParse(app.pref('avatar-c', '0')) ?? 0;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+      const SizedBox(height: 6),
+      const Center(child: Avatar(size: 132)),
+      const SizedBox(height: 18),
+      Center(child: Text('Цвет с буквой', style: Fonts.sans(17, w: 600, color: c.ink))),
+      const SizedBox(height: 12),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (var i = 0; i < AppColors.avatar.length; i++)
+          Press(
+            label: 'Цвет аватара',
+            onTap: () { haptic(); app.setPref('avatar-c', '$i'); },
+            child: Container(
+              width: 36, height: 36, margin: const EdgeInsets.symmetric(horizontal: 5),
+              decoration: BoxDecoration(color: AppColors.avatar[i], shape: BoxShape.circle, border: Border.all(color: c.paper, width: 3),
+                  boxShadow: [BoxShadow(color: i == cur ? c.ink : c.line, spreadRadius: i == cur ? 2 : 1)]),
+            ),
+          ),
+      ]),
+      Hint('Своё фото можно будет выбрать в следующей версии.', center: true, pad: const EdgeInsets.only(top: 18)),
+    ]);
+  });
+}
