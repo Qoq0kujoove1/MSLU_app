@@ -58,14 +58,16 @@ class AppColors {
           )
         : AppColors(
             dark: false,
-            ink: const Color(0xFF0B1B3A), ink2: const Color(0xFF4A5878), ink3: const Color(0xFF7A86A3),
-            paper: const Color(0xFFF3F6FB), card: const Color(0xFFFFFFFF), line: const Color(0xFFE1E7F2),
+            // светлая тема приглушена (2026-11-24, «не так броско»): без чисто белого, фон чуть серее,
+            // текст графитовый вместо почти чёрного, цвета менее насыщенные; контраст текста не ниже 4,5
+            ink: const Color(0xFF1E2A3D), ink2: const Color(0xFF505C70), ink3: const Color(0xFF7A8496),
+            paper: const Color(0xFFEDF0F4), card: const Color(0xFFF9FAFB), line: const Color(0xFFDDE2EA),
             blue: a[0], blueInk: a[1], blueSoft: a[2],
-            lec: const Color(0xFF1F4FD8), sem: const Color(0xFF0E8F8A), prac: const Color(0xFFD9620B),
-            lab: const Color(0xFFC2347A), exam: const Color(0xFFC2312D),
-            ok: const Color(0xFF14804F), okSoft: const Color(0xFFE1F5EA),
-            warn: const Color(0xFFA66100), warnSoft: const Color(0xFFFFF1D6),
-            bad: const Color(0xFFC2312D), badSoft: const Color(0xFFFFE4E2),
+            lec: const Color(0xFF3A5BC0), sem: const Color(0xFF2A8580), prac: const Color(0xFFC8661F),
+            lab: const Color(0xFFAE4A7D), exam: const Color(0xFFB4443F),
+            ok: const Color(0xFF2B7A55), okSoft: const Color(0xFFE2EFE7),
+            warn: const Color(0xFF94621A), warnSoft: const Color(0xFFF6ECD9),
+            bad: const Color(0xFFB4443F), badSoft: const Color(0xFFF6E3E1),
             nowCard: a[0], primaryButton: a[0],
           );
   }
@@ -73,7 +75,7 @@ class AppColors {
   /// Акцент под иконку приложения: [светлая, тёмная] × [blue, blueInk, blueSoft].
   /// Цвета типов занятий акцент не меняет.
   static const accents = <String, List<List<Color>>>{
-    'classic': [[Color(0xFF1F4FD8), Color(0xFF0F2A8F), Color(0xFFE6EDFF)], [Color(0xFF6E93FF), Color(0xFFBCD0FF), Color(0xFF17264F)]],
+    'classic': [[Color(0xFF3A5BC0), Color(0xFF233C86), Color(0xFFE2E7F5)], [Color(0xFF6E93FF), Color(0xFFBCD0FF), Color(0xFF17264F)]],
     'china': [[Color(0xFFB8321F), Color(0xFF6E1A0F), Color(0xFFFBE7E2)], [Color(0xFFE8553C), Color(0xFFFFC9BE), Color(0xFF3D1712)]],
     'gzhel': [[Color(0xFF1E4DB7), Color(0xFF0F2A75), Color(0xFFE3EBFB)], [Color(0xFF5F86F0), Color(0xFFC6D6FF), Color(0xFF15254D)]],
     'night': [[Color(0xFF2E3F86), Color(0xFF141E47), Color(0xFFE4E8F5)], [Color(0xFF7C8BE0), Color(0xFFD6DCFA), Color(0xFF1C2347)]],

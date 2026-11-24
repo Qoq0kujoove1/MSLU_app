@@ -2,6 +2,7 @@
 // access-токен (8 ч) только в памяти, refresh (30 дней, ротация) — в Keychain/Keystore.
 // Пароль не хранится нигде.
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -84,15 +85,32 @@ class Api {
   Future<Map<String, dynamic>> get(String path) => _call('GET', path);
   Future<Map<String, dynamic>> post(String path, [Map<String, dynamic>? body]) => _call('POST', path, body: body ?? {});
 
-  Future<Map<String, dynamic>> _call(String method, String path, {Object? body}) async {
+  Future<Map<String, dynamic>> _call(String method, String path, {Object? body}) => _authed(() => _send(method, path, body: body));
+
+  /// Аватар: байты JPEG или null, если не загружен.
+  Future<Uint8List?> avatar() async {
+    try {
+      return await _authed(() async => (await _raw('GET', '/api/v1/me/avatar')).bodyBytes);
+    } on ApiError catch (e) {
+      if (e.status == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// Загрузить фото (сервер сам обрежет до квадрата 256×256 и уберёт метаданные).
+  Future<void> putAvatar(Uint8List jpeg) => _authed(() => _raw('PUT', '/api/v1/me/avatar', bytes: jpeg));
+  Future<void> dropAvatar() => _authed(() => _raw('DELETE', '/api/v1/me/avatar'));
+
+  /// Запрос с токеном: истёк — одно продление и повтор; отозван — сессия закончена.
+  Future<T> _authed<T>(Future<T> Function() run) async {
     if (_access == null && _refresh != null) await _renew();
     try {
-      return await _send(method, path, body: body);
+      return await run();
     } on ApiError catch (e) {
       if (e.status == 401 && e.code == 'TOKEN_EXPIRED' && _refresh != null) {
         _access = null;
         await _renew();
-        return _send(method, path, body: body);
+        return run();
       }
       if (e.status == 401 && _refresh != null) {
         await forget();
@@ -141,6 +159,24 @@ class Api {
           retryAfter: int.tryParse(r.headers['retry-after'] ?? ''));
     }
     return j;
+  }
+
+  Future<http.Response> _raw(String method, String path, {Uint8List? bytes}) async {
+    final req = http.Request(method, Uri.parse('$base$path'));
+    if (_access != null) req.headers['Authorization'] = 'Bearer $_access';
+    if (bytes != null) { req.headers['Content-Type'] = 'image/jpeg'; req.bodyBytes = bytes; }
+    http.Response r;
+    try {
+      r = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 30)));
+    } catch (_) {
+      throw ApiError(0, 'NETWORK', 'Нет связи с сервером');
+    }
+    if (r.statusCode >= 400) {
+      Map err = const {};
+      try { err = ((jsonDecode(utf8.decode(r.bodyBytes)) as Map)['error'] as Map?) ?? const {}; } catch (_) {}
+      throw ApiError(r.statusCode, err['code'], err['message'] ?? 'Ошибка ${r.statusCode}', retryAfter: int.tryParse(r.headers['retry-after'] ?? ''));
+    }
+    return r;
   }
 
   String _deviceName() => kIsWeb ? 'Браузер' : defaultTargetPlatform.name;

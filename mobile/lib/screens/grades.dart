@@ -1,7 +1,11 @@
-// «Оценки»: ближайшие экзамены и прошлые сессии. Баллов и среднего балла нет (решение 2026-10-15).
+// «Оценки»: семестры лентой — прошлые (итоги сессий), текущий и следующий (учебный план, даты сессии и экзаменов,
+// когда вуз их опубликует). Баллов и среднего балла нет (решение 2026-10-15).
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../core/time.dart';
+import '../data/models.dart';
 import '../theme/tokens.dart';
 import '../ui/shell.dart';
 import '../ui/widgets.dart';
@@ -13,10 +17,18 @@ class GradesScreen extends StatefulWidget {
   State<GradesScreen> createState() => _GradesScreenState();
 }
 
+/// Вкладка семестра: прошлый (итоги сессии) или текущий / следующий (учебный план и даты сессии).
+class _Tab {
+  const _Tab(this.semester, {this.past, this.plan});
+  final int semester;
+  final Session? past;
+  final PlanSession? plan;
+}
+
 class _GradesScreenState extends State<GradesScreen> with SingleTickerProviderStateMixin {
   int? sem;
   int _dir = 0;
-  /// Листание прошлых сессий пальцем, как дни в «Парах»: влево — следующая вкладка справа, вправо — слева.
+  /// Листание семестров пальцем, как дни в «Парах»: влево — следующий, вправо — предыдущий.
   final _off = ValueNotifier<double>(0);
   late final _out = AnimationController(vsync: this);
   bool _flipping = false;
@@ -53,96 +65,248 @@ class _GradesScreenState extends State<GradesScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    final app = context.app, c = context.c, tk = todayKey();
-    final ss = app.sessions.take(4).toList();
-    final cur = ss.isEmpty ? null : ss.firstWhere((s) => s.semester == sem, orElse: () => ss.first);
-    final at = cur == null ? 0 : ss.indexOf(cur), w = MediaQuery.sizeOf(context).width;
+    final app = context.app, w = MediaQuery.sizeOf(context).width;
+    final now = app.me?.semester ?? 0;
+    // слева направо по времени: два прошлых семестра, текущий, следующий
+    final tabs = <_Tab>[
+      for (final s in app.sessions.take(2).toList().reversed) _Tab(s.semester, past: s),
+      for (final p in app.plan) _Tab(p.semester, plan: p),
+    ];
+    if (!tabs.any((t) => t.semester == now) && now > 0) {
+      tabs.add(_Tab(now)); // учебного плана ещё нет — текущий семестр с ближайшими экзаменами
+      tabs.sort((a, b) => a.semester.compareTo(b.semester));
+    }
+    final at = tabs.isEmpty ? -1 : max(0, tabs.indexWhere((t) => t.semester == (sem ?? now)));
+    final cur = at < 0 ? null : tabs[at];
     return HSwipe(
-      enabled: ss.length > 1,
+      enabled: tabs.length > 1,
       off: _off,
       busy: () => _flipping,
       label: (_) => '',
       onEnd: (dir) {
         final to = at + dir;
-        if (dir == 0 || to < 0 || to >= ss.length) { _back(); return; } // дальше листать некуда — пружиной на место
-        _go(ss[to].semester, dir);
+        if (dir == 0 || to < 0 || to >= tabs.length) { _back(); return; } // дальше листать некуда — пружиной на место
+        _go(tabs[to].semester, dir);
       },
       child: ScreenScroll(children: [
-      TitleHeader('Оценки', sub: '${app.me?.semester ?? ''} семестр'),
-      const SecHead('Ближайшие экзамены', top: 0),
-      if (app.exams.isEmpty) Hint('Даты экзаменов ещё не назначены.', pad: const EdgeInsets.fromLTRB(2, 0, 2, 6)),
-      for (final e in app.exams) () {
-        final k = dayKey(e.at), left = daysBetween(tk, k), soon = left <= 14;
-        return CardBox(
-          margin: const EdgeInsets.only(bottom: 8),
-          radius: T.rMd,
-          pad: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-          child: Row(children: [
-            Container(
-              width: 56, padding: const EdgeInsets.fromLTRB(0, 7, 0, 6),
-              decoration: BoxDecoration(color: c.blueSoft, borderRadius: BorderRadius.circular(12)),
-              child: Column(children: [
-                Text('${dayNum(k)}', style: Fonts.serif(24, color: c.accentText, height: 1)),
-                Text('${monthsS[monthIdx(k)]}, ${ws[weekdayIdx(k)].toLowerCase()}', style: Fonts.sans(12, w: 600, color: c.accentText)),
-              ]),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${e.subject}${e.credit ? ' · зачёт' : ''}', style: Fonts.sans(15.5, w: 600, color: c.ink, height: 1.3)),
-                const SizedBox(height: 3),
-                Text('${e.teacher} · ${left == 0 ? 'сегодня' : 'через $left дн.'} · ${hm(e.at)}${e.room.isNotEmpty ? ', ${e.building}, ауд. ${e.room}' : ''}',
-                    style: Fonts.sans(13.5, w: soon ? 600 : 400, color: soon ? c.warn : c.ink2)),
-              ]),
-            ),
-          ]),
-        );
-      }(),
-      const SecHead('Прошлые сессии'),
-      if (cur == null)
-        Hint('Прошлых сессий пока нет.', pad: const EdgeInsets.fromLTRB(2, 0, 2, 6))
-      else ...[
-        Seg(
-          items: [for (final s in ss) ('${s.semester}', '${s.semester} семестр')],
-          value: '${cur.semester}',
-          onChanged: (v) { final to = ss.indexWhere((s) => '${s.semester}' == v); _go(ss[to].semester, (to - at).sign); },
-          margin: const EdgeInsets.only(bottom: 14),
-        ),
-        // лента семестра идёт за пальцем; при смене въезжают все строки со стороны листания
-        ValueListenableBuilder<double>(
-          valueListenable: _off,
-          builder: (_, dx, child) => Transform.translate(
-            offset: Offset(dx, 0),
-            child: Opacity(opacity: (1 - dx.abs() / w * 1.4).clamp(0.0, 1.0), child: child),
+        TitleHeader('Оценки', sub: '$now семестр'),
+        if (cur == null)
+          Hint('Данных о сессиях пока нет.', pad: const EdgeInsets.fromLTRB(2, 0, 2, 6))
+        else ...[
+          Seg(
+            items: [for (final t in tabs) ('${t.semester}', t.semester == now ? '${t.semester} · сейчас' : '${t.semester} сем.')],
+            value: '${cur.semester}',
+            onChanged: (v) { final to = tabs.indexWhere((t) => '${t.semester}' == v); _go(tabs[to].semester, (to - at).sign); },
+            margin: const EdgeInsets.only(bottom: 14),
           ),
-          child: KeyedSubtree(
-          key: ValueKey(cur.semester),
-          child: Column(children: [
-            Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.fromLTRB(2, 0, 2, 8), child: Text(cur.title, style: Fonts.sans(13, w: 600, color: c.ink2)))),
-            for (final (i, (subj, kind, mark)) in cur.results.indexed)
-              _Stagger(
-                i: i, dir: _dir,
-                child: CardBox(
-                  margin: const EdgeInsets.only(bottom: 8), radius: T.rMd, pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                  child: Row(children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(subj, style: Fonts.sans(15.5, w: 600, color: c.ink, height: 1.3)),
-                        const SizedBox(height: 3),
-                        Text(kind, style: Fonts.sans(13, color: c.ink2)),
-                      ]),
-                    ),
-                    const SizedBox(width: 12),
-                    _Mark(mark),
-                  ]),
+          // лента семестра идёт за пальцем; при смене строки въезжают со стороны листания
+          ValueListenableBuilder<double>(
+            valueListenable: _off,
+            builder: (_, dx, child) => Transform.translate(
+              offset: Offset(dx, 0),
+              child: Opacity(opacity: (1 - dx.abs() / w * 1.4).clamp(0.0, 1.0), child: child),
+            ),
+            child: KeyedSubtree(
+              key: ValueKey(cur.semester),
+              child: cur.past != null
+                  ? _Past(s: cur.past!, dir: _dir)
+                  : cur.plan != null
+                      ? _Plan(p: cur.plan!, dir: _dir, next: cur.semester > now)
+                      : _Upcoming(dir: _dir),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+const _controlName = {'exam': 'Экзамен', 'graded_credit': 'Дифзачёт', 'credit': 'Зачёт', 'coursework': 'Курсовая'};
+const _controlPl = {
+  'exam': ['экзамен', 'экзамена', 'экзаменов'], 'graded_credit': ['дифзачёт', 'дифзачёта', 'дифзачётов'],
+  'credit': ['зачёт', 'зачёта', 'зачётов'], 'coursework': ['курсовая', 'курсовые', 'курсовых'],
+};
+
+Color _controlColor(AppColors c, String k) => switch (k) { 'exam' => c.blue, 'graded_credit' => c.sem, 'credit' => c.ok, _ => c.warn };
+
+/// Текущий или следующий семестр: карточка сессии (даты, сколько дней, что сдавать) и предметы по учебному плану.
+class _Plan extends StatelessWidget {
+  const _Plan({required this.p, required this.dir, required this.next});
+  final PlanSession p;
+  final int dir;
+  final bool next;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, tk = todayKey();
+    final counts = <String, int>{};
+    for (final i in p.items) { counts[i.control] = (counts[i.control] ?? 0) + 1; }
+    final start = p.startsOn, end = p.endsOn;
+    // отсчёт — до ближайшего: начала сессии или первого экзамена (бывают и до сессии)
+    final firstAt = p.items.where((i) => i.at != null).map((i) => dayKey(i.at!)).fold<String?>(null, (a, b) => a == null || b.compareTo(a) < 0 ? b : a);
+    final soonest = [if (start != null) start, if (firstAt != null) firstAt]..sort();
+    final left = soonest.isEmpty ? null : daysBetween(tk, soonest.first);
+    final going = start != null && end != null && left! <= 0 && daysBetween(tk, end) >= 0;
+    final dated = p.items.where((i) => i.at != null).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Stagger(
+        i: 0, dir: dir,
+        child: CardBox(
+          margin: const EdgeInsets.only(bottom: 14),
+          color: c.blueSoft, border: c.blueSoft,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Text(p.title, style: Fonts.serif(24, color: c.ink, height: 1.15))),
+              if (left != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(999)),
+                  child: Text(going ? 'идёт' : left > 0 ? 'через ${plural(left, pDays)}' : 'прошла',
+                      style: Fonts.sans(13, w: 700, color: c.accentText)),
                 ),
+            ]),
+            const SizedBox(height: 6),
+            Text(start == null || end == null ? 'Даты сессии появятся позже' : '${shortDate(start)} — ${shortDate(end)}',
+                style: Fonts.sans(14.5, w: 500, color: c.ink2)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final k in ['exam', 'graded_credit', 'credit', 'coursework'])
+                if ((counts[k] ?? 0) > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(999)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 8, height: 8, decoration: BoxDecoration(color: _controlColor(c, k), shape: BoxShape.circle)),
+                      const SizedBox(width: 6),
+                      Text(plural(counts[k]!, _controlPl[k]!), style: Fonts.sans(13, w: 600, color: c.ink)),
+                    ]),
+                  ),
+            ]),
+          ]),
+        ),
+      ),
+      if (dated == 0)
+        Hint(next ? 'Это план следующего семестра. Даты экзаменов и зачётов появятся, когда вуз опубликует расписание сессии.'
+            : 'Даты экзаменов и зачётов появятся, когда вуз опубликует расписание сессии.', pad: const EdgeInsets.fromLTRB(2, 0, 2, 12)),
+      for (final (n, i) in p.items.indexed) _Stagger(i: n + 1, dir: dir, child: _PlanRow(i: i)),
+    ]);
+  }
+}
+
+class _PlanRow extends StatelessWidget {
+  const _PlanRow({required this.i});
+  final PlanItem i;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, at = i.at, col = _controlColor(c, i.control);
+    final k = at == null ? null : dayKey(at);
+    final soon = k != null && daysBetween(todayKey(), k) <= 14;
+    final place = [if (i.building.isNotEmpty) i.building, if (i.room.isNotEmpty) 'ауд. ${i.room}'].join(', ');
+    return CardBox(
+      margin: const EdgeInsets.only(bottom: 8), radius: T.rMd, pad: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+      child: Row(children: [
+        // плитка даты; даты ещё нет — пунктирная «скоро»
+        Container(
+          width: 56, height: 56,
+          decoration: BoxDecoration(color: k == null ? c.paper : col.withValues(alpha: .12), borderRadius: BorderRadius.circular(12),
+              border: k == null ? Border.all(color: c.line) : null),
+          alignment: Alignment.center,
+          child: k == null
+              ? Ic(i.control == 'coursework' ? 'edit' : 'clock', size: 22, color: c.ink3)
+              : Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('${dayNum(k)}', style: Fonts.serif(24, color: col, height: 1)),
+                  Text(monthsS[monthIdx(k)], style: Fonts.sans(12, w: 600, color: col)),
+                ]),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(i.subject, style: Fonts.sans(15.5, w: 600, color: c.ink, height: 1.3)),
+            const SizedBox(height: 4),
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: col.withValues(alpha: .12), borderRadius: BorderRadius.circular(999)),
+                child: Text(_controlName[i.control] ?? i.control, style: Fonts.sans(12, w: 700, color: col)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  at == null
+                      ? (i.control == 'coursework' ? 'сдаётся до сессии' : 'дата позже')
+                      : '${ws[weekdayIdx(k!)].toLowerCase()}, ${hm(at)}${place.isNotEmpty ? ' · $place' : ''}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: Fonts.sans(13, w: soon ? 600 : 400, color: soon ? c.warn : c.ink2),
+                ),
+              ),
+            ]),
+            if (i.consultation != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text('Консультация ${shortDate(dayKey(i.consultation!))}, ${hm(i.consultation!)}', style: Fonts.sans(12.5, color: c.ink3)),
               ),
           ]),
         ),
-        ),
-      ],
-    ]),
+      ]),
     );
+  }
+}
+
+/// Учебного плана нет — ближайшие экзамены как раньше.
+class _Upcoming extends StatelessWidget {
+  const _Upcoming({required this.dir});
+  final int dir;
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    if (app.exams.isEmpty) return Hint('Даты экзаменов ещё не назначены.', pad: const EdgeInsets.fromLTRB(2, 0, 2, 6));
+    return Column(children: [
+      for (final (n, e) in app.exams.indexed)
+        _Stagger(
+          i: n, dir: dir,
+          child: _PlanRow(i: PlanItem({'subject': e.subject, 'control': e.credit ? 'credit' : 'exam', 'starts_at': e.j['starts_at'],
+              'building': e.building, 'room': e.room})),
+        ),
+    ]);
+  }
+}
+
+/// Прошлый семестр: итоги сессии.
+class _Past extends StatelessWidget {
+  const _Past({required this.s, required this.dir});
+  final Session s;
+  final int dir;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, n = s.results.length;
+    final ok = s.results.where((r) => !const {'2', 'незачёт', 'неявка'}.contains(r.$3.toLowerCase())).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+        child: Row(children: [
+          Expanded(child: Text(s.title, style: Fonts.sans(15, w: 600, color: c.ink))),
+          Ic(ok == n ? 'check' : 'alert', size: 16, color: ok == n ? c.ok : c.warn), const SizedBox(width: 4),
+          Text('сдано $ok из $n', style: Fonts.sans(13, w: 600, color: ok == n ? c.ok : c.warn)),
+        ]),
+      ),
+      for (final (i, (subj, kind, mark)) in s.results.indexed)
+        _Stagger(
+          i: i, dir: dir,
+          child: CardBox(
+            margin: const EdgeInsets.only(bottom: 8), radius: T.rMd, pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(subj, style: Fonts.sans(15.5, w: 600, color: c.ink, height: 1.3)),
+                  const SizedBox(height: 3),
+                  Text(kind, style: Fonts.sans(13, color: c.ink2)),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              _Mark(mark),
+            ]),
+          ),
+        ),
+    ]);
   }
 }
 

@@ -113,6 +113,30 @@ class Exam {
   bool get credit => j['kind'] == 'credit';
 }
 
+/// Сессия по учебному плану (текущий или следующий семестр): даты сессии — из учебного календаря,
+/// даты предметов — из расписания сессии; чего ещё нет — null («появится позже»).
+class PlanSession {
+  PlanSession(this.j);
+  final Map<String, dynamic> j;
+  int get semester => j['semester'];
+  String get title => j['title'] ?? '';
+  String? get startsOn => j['session_starts_on'];
+  String? get endsOn => j['session_ends_on'];
+  List<PlanItem> get items => [for (final x in j['items'] as List? ?? []) PlanItem((x as Map).cast<String, dynamic>())];
+}
+
+class PlanItem {
+  PlanItem(this.j);
+  final Map<String, dynamic> j;
+  String get subject => j['subject'] ?? '';
+  /// exam, graded_credit, credit, coursework
+  String get control => j['control'] ?? 'exam';
+  DateTime? get at => j['starts_at'] == null ? null : DateTime.parse(j['starts_at']);
+  DateTime? get consultation => j['consultation_at'] == null ? null : DateTime.parse(j['consultation_at']);
+  String get building => j['building'] ?? '';
+  String get room => j['room'] ?? '';
+}
+
 class Session {
   Session(this.j);
   final Map<String, dynamic> j;
