@@ -249,7 +249,7 @@ class _PullToRefreshState extends State<PullToRefresh> with SingleTickerProvider
           ),
           if (_pull > 0)
             Positioned(
-              top: MediaQuery.paddingOf(context).top + _pull - 46,
+              top: MediaQuery.paddingOf(context).top + _pull - 40,
               left: 0, right: 0,
               child: IgnorePointer(
                 child: Opacity(
@@ -264,8 +264,8 @@ class _PullToRefreshState extends State<PullToRefresh> with SingleTickerProvider
   }
 }
 
-/// Индикатор «потянуть — обновить»: кольцо заполняется по мере протягивания, у порога кружок
-/// заливается акцентом и подпись меняется на «Отпустите»; во время обновления крутится дуга.
+/// Индикатор «потянуть — обновить»: тонкое кольцо на карточке, дорисовывается по мере протягивания;
+/// у порога — акцентным цветом, во время обновления — крутится. Без надписей.
 class _PullBadge extends StatelessWidget {
   const _PullBadge({required this.progress, required this.armed, required this.busy, required this.spin});
   final double progress;
@@ -273,28 +273,16 @@ class _PullBadge extends StatelessWidget {
   final Animation<double> spin;
   @override
   Widget build(BuildContext context) {
-    final c = context.c, on = armed || busy;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      AnimatedScale(
-        scale: on ? 1.08 : 1, duration: const Duration(milliseconds: 220), curve: Curves.easeOutBack,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: 40, height: 40,
-          decoration: BoxDecoration(color: on ? c.blue : c.card, shape: BoxShape.circle, border: Border.all(color: on ? c.blue : c.line)),
-          child: Stack(alignment: Alignment.center, children: [
-            if (!busy) CustomPaint(size: const Size(40, 40), painter: _Ring(progress, on ? const Color(0x00000000) : c.blue)),
-            if (busy) RotationTransition(turns: spin, child: CustomPaint(size: const Size(40, 40), painter: _Ring(.28, const Color(0xFFFFFFFF)))),
-            Transform.rotate(angle: progress * 3.4, child: Ic(busy ? 'refresh' : 'down', size: 18, color: on ? const Color(0xFFFFFFFF) : c.ink2)),
-          ]),
-        ),
+    final c = context.c;
+    return Center(
+      child: Container(
+        width: 34, height: 34,
+        decoration: BoxDecoration(color: c.card, shape: BoxShape.circle, border: Border.all(color: c.line)),
+        child: busy
+            ? RotationTransition(turns: spin, child: CustomPaint(painter: _Ring(.3, c.blue)))
+            : CustomPaint(painter: _Ring(progress * .92, armed ? c.blue : c.ink3)),
       ),
-      const SizedBox(height: 6),
-      AnimatedSwitcher(
-        duration: const Duration(milliseconds: 160),
-        child: Text(busy ? 'Обновляем…' : armed ? 'Отпустите — обновим' : 'Потяните, чтобы обновить',
-            key: ValueKey('$busy$armed'), style: Fonts.sans(12.5, w: 600, color: on ? c.accentText : c.ink3)),
-      ),
-    ]);
+    );
   }
 }
 
@@ -305,8 +293,8 @@ class _Ring extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     if (part <= 0) return;
-    final p = Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeCap = StrokeCap.round..color = color;
-    canvas.drawArc((Offset.zero & s).deflate(3), -1.5708, 6.2832 * part, false, p);
+    final p = Paint()..style = PaintingStyle.stroke..strokeWidth = 2..strokeCap = StrokeCap.round..color = color;
+    canvas.drawArc((Offset.zero & s).deflate(9), -1.5708, 6.2832 * part, false, p);
   }
   @override
   bool shouldRepaint(_Ring o) => o.part != part || o.color != color;

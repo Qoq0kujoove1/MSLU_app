@@ -59,7 +59,6 @@ class _HomeScreenState extends State<HomeScreen> {
               maxLines: 1, overflow: TextOverflow.ellipsis,
             ),
           ),
-          const _RefreshChip(),
         ]),
       ),
       _QuickRow(building: quickB),
@@ -85,6 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }),
       ],
       const _Tasks(),
+      const _Exams(),
     ]);
   }
 }
@@ -132,36 +132,6 @@ class TitleHeader extends StatelessWidget {
         ),
         if (bell) RoundBtn(icon: 'bell', label: 'Уведомления', badge: app.unread, onTap: () => openNotifications(context)),
       ]),
-    );
-  }
-}
-
-class _RefreshChip extends StatefulWidget {
-  const _RefreshChip();
-  @override
-  State<_RefreshChip> createState() => _RefreshChipState();
-}
-
-class _RefreshChipState extends State<_RefreshChip> with SingleTickerProviderStateMixin {
-  late final _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 800));
-  @override
-  void dispose() { _a.dispose(); super.dispose(); }
-  @override
-  Widget build(BuildContext context) {
-    final c = context.c;
-    return Press(
-      label: 'Обновить расписание',
-      onTap: () async {
-        _a.forward(from: 0);
-        final app = context.appRead;
-        await app.refresh();
-        app.say(app.netDown ? 'Нет сети: показываем данные на ${app.lastOk != null ? hm(app.lastOk!) : '—'}' : 'Расписание обновлено в ${hm(Clock.now())}');
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(999), border: Border.all(color: c.line)),
-        child: RotationTransition(turns: _a, child: Ic('refresh', size: 15, color: c.accentText)),
-      ),
     );
   }
 }
@@ -339,30 +309,43 @@ class _PulsePainter extends CustomPainter {
 }
 
 /// «Задания и экзамены»: два ближайших ДЗ и ближайший экзамен.
+/// «Задания»: три ближайших невыполненных ДЗ (остальные — «и ещё N»).
 class _Tasks extends StatelessWidget {
   const _Tasks();
   @override
   Widget build(BuildContext context) {
-    final app = context.app, tk = todayKey();
+    final app = context.app;
     final active = app.homework.where((h) => !h.done).toList()..sort((a, b) => a.days.compareTo(b.days));
-    final rows = <Widget>[
-      if (active.isEmpty) HRow(icon: 'check', title: 'Все задания сделаны', sub: 'Новые появятся здесь', onTap: () => context.goTab('hw')),
-      for (final h in active.take(2)) () {
-        final (b, tone) = dueBadge(h.days);
-        return HRow(icon: 'task', tone: tone, title: h.subject, sub: h.text, badge: b, onTap: () => context.goTab('hw'));
-      }(),
-    ];
-    if (app.exams.isEmpty) {
-      rows.add(HRow(icon: 'chart', title: 'Экзамены не назначены', sub: 'Даты появятся, когда их утвердят', onTap: () => context.goTab('grades')));
-    } else {
-      final e = app.exams.first, left = daysBetween(tk, dayKey(e.at));
-      rows.add(HRow(icon: 'chart', tone: left <= 14 ? 'bad' : 'warn', title: 'Экзамен: ${e.subject}', sub: '${shortDate(dayKey(e.at))}, ${hm(e.at)}',
-          badge: left <= 0 ? 'сегодня' : 'через ${plural(left, pDays)}', badgeTone: left <= 14 ? 'bad' : '', onTap: () => context.goTab('grades')));
-    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SecHead('Задания и экзамены', link: 'Все ДЗ', onLink: () => context.goTab('hw')),
-      ListBox(margin: EdgeInsets.zero, children: rows),
-      if (active.length > 2) Padding(padding: const EdgeInsets.fromLTRB(2, 8, 2, 0), child: Text('и ещё ${plural(active.length - 2, pTasks)}', style: Fonts.sans(14, color: context.c.ink3))),
+      SecHead('Задания', count: active.isEmpty ? null : '${active.length}', link: 'Все ДЗ', onLink: () => context.goTab('hw')),
+      ListBox(margin: EdgeInsets.zero, children: [
+        if (active.isEmpty) HRow(icon: 'check', title: 'Все задания сделаны', sub: 'Новые появятся здесь', onTap: () => context.goTab('hw')),
+        for (final h in active.take(3)) () {
+          final (b, tone) = dueBadge(h.days);
+          return HRow(icon: 'task', tone: tone, title: h.subject, sub: h.text, badge: b, onTap: () => context.goTab('hw'));
+        }(),
+      ]),
+      if (active.length > 3) Padding(padding: const EdgeInsets.fromLTRB(2, 8, 2, 0), child: Text('и ещё ${plural(active.length - 3, pTasks)}', style: Fonts.sans(14, color: context.c.ink3))),
+    ]);
+  }
+}
+
+/// «Экзамены»: два ближайших; ближе двух недель — красным.
+class _Exams extends StatelessWidget {
+  const _Exams();
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app, tk = todayKey();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SecHead('Экзамены', link: 'Оценки', onLink: () => context.goTab('grades')),
+      ListBox(margin: EdgeInsets.zero, children: [
+        if (app.exams.isEmpty) HRow(icon: 'chart', title: 'Экзамены не назначены', sub: 'Даты появятся, когда их утвердят', onTap: () => context.goTab('grades')),
+        for (final e in app.exams.take(2)) () {
+          final left = daysBetween(tk, dayKey(e.at));
+          return HRow(icon: 'chart', tone: left <= 14 ? 'bad' : 'warn', title: e.subject, sub: '${shortDate(dayKey(e.at))}, ${hm(e.at)}',
+              badge: left <= 0 ? 'сегодня' : 'через ${plural(left, pDays)}', badgeTone: left <= 14 ? 'bad' : '', onTap: () => context.goTab('grades'));
+        }(),
+      ]),
     ]);
   }
 }

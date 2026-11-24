@@ -31,7 +31,8 @@ void main() {
   testWidgets('нажатие по зданию на плане выбирает корпус', (t) async {
     String? got;
     await t.pumpWidget(host(ZonePlan(zone: 'ost', state: const PlanState(selected: 'o36', counts: {}), onSelect: (k) => got = k)));
-    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.byType(SvgPicture), findsNWidgets(2), reason: 'фон и здания — волна выбранного между ними');
+    expect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is PlanPulse), findsOneWidget);
     // план 284×226 в ширину 360: масштаб 360/284; viewBox начинается с x=20, y=4
     Offset at(double x, double y) => Offset((x - 20) * 360 / 284, (y - 4) * 360 / 284);
     await t.tapAt(at(154, 30)); // 38с2
