@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:flutter/widgets.dart';
 
 import '../core/perf.dart';
+import '../core/web_bridge.dart';
 import '../core/time.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
@@ -94,6 +95,7 @@ class _ShellState extends State<Shell> {
                   Positioned(left: 0, right: 0, bottom: 0, child: RepaintBoundary(child: _GlassNav(ctl: tabsCtl))),
                 ]),
               ),
+              if (app.updateReady) const _UpdatePill(),
               _PushBanner(note: app.push),
               _Toast(text: app.toast),
             ]),
@@ -573,6 +575,37 @@ class _PushBannerState extends State<_PushBanner> {
                 ]),
               ),
             ),
+    );
+  }
+}
+
+/// Веб-версия: вышла новая — плашка над меню «Новая версия · Обновить» (перезагружает страницу).
+class _UpdatePill extends StatelessWidget {
+  const _UpdatePill();
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Positioned(
+      left: 16, right: 16, bottom: navGap(context) + 76,
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Ic('up', size: 18, color: c.paper), const SizedBox(width: 8),
+            Text('Вышла новая версия', style: Fonts.sans(14, w: 600, color: c.paper)),
+            const SizedBox(width: 10),
+            Press(
+              label: 'Обновить приложение', onTap: webReload,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(color: c.blue, borderRadius: BorderRadius.circular(999)),
+                child: Text('Обновить', style: Fonts.sans(14, w: 700, color: const Color(0xFFFFFFFF))),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

@@ -37,6 +37,43 @@
 <body>
   <div id="boot" aria-label="Загрузка"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" rx="16" fill="#1F4FD8"/><path d="M27 11h10a12 12 0 0 1 12 12v7a12 12 0 0 1-12 12h-1.6L32 51.5 28.6 42H27A12 12 0 0 1 15 30v-7A12 12 0 0 1 27 11z" fill="#fff"/><path d="M23.5 35V21l8.5 9.5L40.5 21v14" fill="none" stroke="#1F4FD8" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="13" r="6" fill="#FFB938" stroke="#1F4FD8" stroke-width="3"/></svg><span>MSLU App</span><i></i></div>
   <script>
+    // Для приложения (lib/core/web_bridge_web.dart). Face ID / Touch ID на iPhone (и отпечаток/Windows Hello
+    // в других браузерах) — через WebAuthn: при включении создаётся ключ на этом устройстве, при входе браузер
+    // просит лицо или палец. Это замок на уже сохранённой сессии, как в телефонном приложении: пароль МГЛУ
+    // не хранится, ключ на сервер не уходит. Нужен HTTPS (поддомен с сертификатом).
+    window.msluWeb = {
+      bioAvailable: async () => {
+        try {
+          return !!(window.isSecureContext && window.PublicKeyCredential &&
+            await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+        } catch (e) { return false; }
+      },
+      bioConfirm: async (name) => {
+        const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+        const b64 = (a) => btoa(String.fromCharCode(...new Uint8Array(a)));
+        const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+        try {
+          const id = localStorage.getItem('mslu-webauthn');
+          if (!id) {
+            const c = await navigator.credentials.create({ publicKey: {
+              challenge: rnd(32), rp: { name: 'MSLU App' },
+              user: { id: rnd(16), name: name || 'student', displayName: name || 'Студент' },
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+              authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+              timeout: 60000 } });
+            if (!c) return false;
+            localStorage.setItem('mslu-webauthn', b64(c.rawId));
+            return true;
+          }
+          const a = await navigator.credentials.get({ publicKey: {
+            challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: unb64(id) }],
+            userVerification: 'required', timeout: 60000 } });
+          return !!a;
+        } catch (e) { console.warn('MSLU: биометрия', e); return false; }
+      },
+      bioForget: () => { try { localStorage.removeItem('mslu-webauthn'); } catch (e) {} },
+      reload: () => location.reload(),
+    };
     addEventListener('flutter-first-frame', () => {
       const b = document.getElementById('boot');
       if (b) { b.style.opacity = 0; setTimeout(() => b.remove(), 300); }
