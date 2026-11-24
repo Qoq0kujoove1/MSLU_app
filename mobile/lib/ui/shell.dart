@@ -87,6 +87,9 @@ class _ShellState extends State<Shell> {
                 panels: panels,
                 base: Stack(children: [
                   Positioned.fill(child: _Tabs(ctl: tabsCtl)),
+                  // под строкой состояния — фон экрана: на Android приложение рисуется до самого верха,
+                  // и прокрученный текст заезжал под часы
+                  Positioned(left: 0, right: 0, top: 0, height: MediaQuery.paddingOf(context).top, child: ColoredBox(color: c.paper)),
                   const Positioned(left: 0, right: 0, top: 0, child: _Banner()),
                   Positioned(left: 0, right: 0, bottom: 0, child: RepaintBoundary(child: _GlassNav(ctl: tabsCtl))),
                 ]),
@@ -214,6 +217,7 @@ class _PullToRefreshState extends State<PullToRefresh> with SingleTickerProvider
       final app = context.appRead;
       await app.refresh();
       app.say(app.netDown ? 'Нет сети: показываем данные на ${app.lastOk != null ? hm(app.lastOk!) : '—'}' : 'Расписание обновлено в ${hm(Clock.now())}');
+      if (!mounted) return; // пока обновлялось, перешли в другой раздел — этого экрана уже нет
       _spin.stop();
     }
     if (mounted) setState(() { _busy = false; _armed = false; _pull = 0; });
