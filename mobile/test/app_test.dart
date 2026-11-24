@@ -49,7 +49,10 @@ class FakeServer {
         }),
       '/api/v1/notifications' => j({'items': [], 'unread': 2}),
       '/api/v1/exams' => j({'items': []}),
-      '/api/v1/grades/sessions' => j({'sessions': []}),
+      '/api/v1/grades/sessions' => j({'sessions': [
+          {'semester': 4, 'title': 'Летняя сессия 2026', 'results': [{'subject': 'Лексикология', 'kind': 'Экзамен', 'mark': 5}]},
+          {'semester': 3, 'title': 'Зимняя сессия 2026', 'results': [{'subject': 'Фонетика', 'kind': 'Экзамен', 'mark': 4}]},
+        ]}),
       '/api/v1/homework' => j({'items': [{'id': 'note:1', 'subject': 'Философия', 'text': 'Реферат', 'due_at': '2026-11-20T23:59:00+03:00', 'author': 'Для себя', 'done': false}]}),
       '/api/v1/documents' => j({'items': []}),
       '/api/v1/settings/notifications' => j({'schedule_changes': true, 'new_grades': true, 'homework_updates': true, 'announcements': false}),
@@ -311,6 +314,29 @@ void main() {
     expect(find.textContaining(monthsN[(m + 1) % 12]), findsOneWidget);
     await swipe(200);
     expect(find.textContaining(monthsN[m]), findsOneWidget);
+    await done(t, st);
+  });
+
+  testWidgets('«Оценки»: прошлые сессии листаются пальцем, как дни', (t) async {
+    final (st, _) = await boot(t);
+    await signIn(t, st);
+    await t.tap(find.text('Оценки').last);
+    await t.pump(const Duration(milliseconds: 400));
+    Future<void> swipe(double dx) async {
+      final g = await t.startGesture(const Offset(200, 600));
+      for (var i = 0; i < 12; i++) { await g.moveBy(Offset(dx / 12, 0)); await t.pump(const Duration(milliseconds: 16)); }
+      await g.up();
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pump(const Duration(milliseconds: 600));
+    }
+    expect(find.text('Лексикология'), findsOneWidget);
+    await swipe(-200); // влево — следующая вкладка (3 семестр)
+    expect(find.text('Фонетика'), findsOneWidget);
+    expect(find.text('Лексикология'), findsNothing);
+    await swipe(-200); // дальше некуда — остаёмся
+    expect(find.text('Фонетика'), findsOneWidget);
+    await swipe(200); // вправо — обратно
+    expect(find.text('Лексикология'), findsOneWidget);
     await done(t, st);
   });
 }

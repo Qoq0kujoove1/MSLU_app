@@ -414,3 +414,66 @@ class AppIcon extends StatelessWidget {
 }
 
 const appIconNames = {'classic': 'Классика', 'china': 'Китайская печать', 'gzhel': 'Гжель', 'night': 'Ночь', 'neon': 'Неон', 'mono': 'Минимал'};
+
+/// Листание пальцем (дни в «Парах», сессии в «Оценках»): начинается после 14 px явно горизонтального движения (вертикальная прокрутка — не наша);
+/// решает расстояние (четверть ширины) или резкий рывок; на пороге — лёгкая вибрация.
+class HSwipe extends StatefulWidget {
+  const HSwipe({required this.child, required this.enabled, required this.off, required this.busy, required this.label, required this.onEnd});
+  final Widget child;
+  final bool enabled;
+  final ValueNotifier<double> off;
+  final bool Function() busy;
+  final String Function(int dir) label;
+  /// −1 — назад, 1 — вперёд, 0 — не дотянули.
+  final ValueChanged<int> onEnd;
+  @override
+  State<HSwipe> createState() => _HSwipeState();
+}
+
+class _HSwipeState extends State<HSwipe> {
+  Offset? _p0;
+  String? _axis;
+  bool _armed = false;
+  DateTime _t0 = DateTime.now(), _lastScroll = DateTime(2000);
+
+  void _end(bool cancel) {
+    if (_axis == 'x') {
+      final dx = widget.off.value, ms = DateTime.now().difference(_t0).inMilliseconds.clamp(1, 1 << 30);
+      final go = !cancel && (_armed || (dx.abs() / ms > T.flickV && dx.abs() > T.flickMin));
+      if (go && !_armed) haptic();
+      widget.onEnd(go ? (dx < 0 ? 1 : -1) : 0);
+    }
+    setState(() { _p0 = null; _axis = null; _armed = false; });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    return Listener(
+      onPointerDown: (e) {
+        if (!widget.enabled || widget.busy() || DateTime.now().difference(_lastScroll).inMilliseconds < 150) return; // палец остановил прокрутку — не свайп
+        _p0 = e.position; _axis = null; _t0 = DateTime.now();
+      },
+      onPointerMove: (e) {
+        if (_p0 == null || _axis == 'y') return;
+        final dx = e.position.dx - _p0!.dx, dy = e.position.dy - _p0!.dy;
+        if (_axis == null) {
+          if (Offset(dx, dy).distance < T.swipeStart) return;
+          setState(() => _axis = dx.abs() > dy.abs() * T.swipeRatio ? 'x' : 'y');
+          if (_axis == 'y') return;
+          _p0 = _p0! + Offset(dx.sign * T.swipeStart, 0); // без рывка на старте
+        }
+        final d = (e.position.dx - _p0!.dx).clamp(-w, w);
+        widget.off.value = d;
+        final armed = d.abs() >= w * T.dayPagePart;
+        if (armed != _armed) { if (armed) haptic(); setState(() => _armed = armed); }
+      },
+      onPointerUp: (_) => _end(false),
+      onPointerCancel: (_) => _end(true),
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (_) { _lastScroll = DateTime.now(); return false; },
+        child: widget.child,
+      ),
+    );
+  }
+}

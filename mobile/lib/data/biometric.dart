@@ -7,7 +7,8 @@ import 'package:local_auth/local_auth.dart';
 class Biometric {
   const Biometric();
 
-  /// Чем входить: 'face' (Face ID и распознавание лица) или 'finger'; null — на устройстве нет биометрии
+  /// Чем входить: 'face' (Face ID и распознавание лица), 'finger' или 'any' (лицо или отпечаток — что настроено);
+  /// null — на устройстве нет биометрии
   /// (или она не настроена) — тогда и пункта в профиле нет.
   Future<String?> kind() async {
     if (kIsWeb) return null; // в браузере нет системной биометрии
@@ -16,7 +17,11 @@ class Biometric {
       if (!await a.isDeviceSupported()) return null;
       final list = await a.getAvailableBiometrics();
       if (list.isEmpty) return null;
-      return list.contains(BiometricType.face) && !list.contains(BiometricType.fingerprint) ? 'face' : 'finger';
+      // iPhone называет способ точно (Face ID / Touch ID); Android обычно говорит только «сильная / слабая»
+      // биометрия — там системное окно само предложит то, что настроено: лицо или отпечаток
+      if (list.contains(BiometricType.face) && !list.contains(BiometricType.fingerprint)) return 'face';
+      if (list.contains(BiometricType.fingerprint) && !list.contains(BiometricType.face)) return 'finger';
+      return 'any';
     } catch (_) {
       return null;
     }
@@ -33,7 +38,12 @@ class Biometric {
   }
 }
 
-/// Название для текста: «Face ID» на iPhone, «по лицу» на Android, иначе «по отпечатку».
-String bioName(String? kind) => kind == 'face'
-    ? (defaultTargetPlatform == TargetPlatform.iOS ? 'Face ID' : 'по лицу')
-    : (defaultTargetPlatform == TargetPlatform.iOS ? 'Touch ID' : 'по отпечатку');
+/// Название для текста: «Face ID» / «Touch ID» на iPhone, на Android — «по лицу», «по отпечатку» или «по лицу или отпечатку».
+String bioName(String? kind) => switch (kind) {
+      'face' => defaultTargetPlatform == TargetPlatform.iOS ? 'Face ID' : 'по лицу',
+      'finger' => defaultTargetPlatform == TargetPlatform.iOS ? 'Touch ID' : 'по отпечатку',
+      _ => 'по лицу или отпечатку',
+    };
+
+/// Иконка способа входа.
+String bioIcon(String? kind) => kind == 'finger' ? 'finger' : 'face';
