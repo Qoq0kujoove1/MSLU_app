@@ -2,6 +2,7 @@
 // Свайп вправо — предыдущий день/неделя; вперёд — стрелкой или полосой дней.
 import 'package:flutter/widgets.dart';
 
+import '../core/perf.dart';
 import '../core/time.dart';
 import '../data/buildings.dart';
 import '../theme/tokens.dart';
@@ -208,16 +209,11 @@ class _SoftInState extends State<_SoftIn> with SingleTickerProviderStateMixin {
     if (MediaQuery.of(context).disableAnimations) { _a.value = 1; } else if (_a.value == 0 && !_a.isAnimating) { _a.forward(); }
   }
   @override
-  void dispose() { _a.dispose(); super.dispose(); }
+  void dispose() { _t.dispose(); _a.dispose(); super.dispose(); }
+  late final _t = CurvedAnimation(parent: _a, curve: T.ease);
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _a,
-        builder: (_, child) {
-          final t = T.ease.transform(_a.value);
-          return Opacity(opacity: t, child: Transform.translate(offset: Offset(widget.dir.sign * 22 * (1 - t), widget.dir == 0 ? 8 * (1 - t) : 0), child: child));
-        },
-        child: widget.child,
-      );
+  Widget build(BuildContext context) =>
+      FadeSlide(t: _t, from: Offset(widget.dir.sign * 22.0, widget.dir == 0 ? 8 : 0), child: widget.child);
 }
 
 /// Свайп вправо — предыдущий день. Подсказка у края с датой, на четверти ширины — цветная + вибрация.
@@ -326,7 +322,11 @@ class Shimmer extends StatefulWidget {
 class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   late final _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
   @override
-  void didChangeDependencies() { super.didChangeDependencies(); if (!MediaQuery.of(context).disableAnimations && !_a.isAnimating) _a.repeat(); }
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // экономная графика — серая заглушка без перелива
+    if (!MediaQuery.of(context).disableAnimations && !Perf.lite.value && !_a.isAnimating) _a.repeat();
+  }
   @override
   void dispose() { _a.dispose(); super.dispose(); }
   @override

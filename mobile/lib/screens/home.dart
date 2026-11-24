@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../core/perf.dart';
 import '../core/time.dart';
 import '../data/models.dart';
 import '../theme/tokens.dart';
@@ -299,24 +300,42 @@ class _Pulse extends StatefulWidget {
   State<_Pulse> createState() => _PulseState();
 }
 
+// Пульс заставляет рисовать кадры непрерывно: отдельный слой (RepaintBoundary), и на время прокрутки
+// он замирает — кадры прокрутки не тратятся ещё и на него (scrolling — из ScreenScroll).
 class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
   late final _a = AnimationController(vsync: this, duration: const Duration(seconds: 2));
+  bool _motion = true;
+  void _sync() {
+    final run = _motion && !scrolling.value && !Perf.lite.value; // экономно — точка без кольца
+    if (run && !_a.isAnimating) { _a.repeat(); } else if (!run && _a.isAnimating) { _a.stop(); }
+  }
   @override
-  void didChangeDependencies() { super.didChangeDependencies(); if (!MediaQuery.of(context).disableAnimations && !_a.isAnimating) _a.repeat(); }
+  void initState() { super.initState(); scrolling.addListener(_sync); Perf.lite.addListener(_sync); }
   @override
-  void dispose() { _a.dispose(); super.dispose(); }
+  void didChangeDependencies() { super.didChangeDependencies(); _motion = !MediaQuery.of(context).disableAnimations; _sync(); }
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _a,
-        builder: (_, __) {
-          final t = (_a.value / .7).clamp(0.0, 1.0);
-          return Container(
-            width: 9, height: 9,
-            decoration: BoxDecoration(color: AppColors.liveTagInk, shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: AppColors.liveTagInk.withValues(alpha: .55 * (1 - t)), spreadRadius: 8 * t)]),
-          );
-        },
+  void dispose() { scrolling.removeListener(_sync); Perf.lite.removeListener(_sync); _a.dispose(); super.dispose(); }
+  @override
+  // Расходящееся кольцо рисуем двумя кругами (CustomPainter), а не тенью: тень с меняющимся размером
+  // Flutter в браузере рисует дорого, а здесь она перерисовывалась бы 60 раз в секунду.
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: SizedBox(width: 9, height: 9, child: CustomPaint(painter: _PulsePainter(_a))),
       );
+}
+
+class _PulsePainter extends CustomPainter {
+  _PulsePainter(this.a) : super(repaint: a);
+  final Animation<double> a;
+  final _fill = Paint()..color = AppColors.liveTagInk;
+  final _ring = Paint();
+  @override
+  void paint(Canvas canvas, Size s) {
+    final c = s.center(Offset.zero), r = s.width / 2, t = (a.value / .7).clamp(0.0, 1.0);
+    if (t < 1) canvas.drawCircle(c, r + 8 * t, _ring..color = AppColors.liveTagInk.withValues(alpha: .55 * (1 - t)));
+    canvas.drawCircle(c, r, _fill);
+  }
+  @override
+  bool shouldRepaint(_PulsePainter o) => false;
 }
 
 /// «Задания и экзамены»: два ближайших ДЗ и ближайший экзамен.
