@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Адрес сервера задаётся при сборке: --dart-define=MSLU_API=https://<адрес сервера>
 /// Веб-сборка, открытая со стенда, ходит на тот же адрес, с которого открыта.
@@ -29,11 +30,11 @@ class ApiError implements Exception {
 class Api {
   Api({http.Client? client, FlutterSecureStorage? storage, String? base})
       : _http = client ?? http.Client(),
-        _store = storage ?? const FlutterSecureStorage(),
+        _store = KeyStore(storage),
         base = base ?? apiBase();
 
   final http.Client _http;
-  final FlutterSecureStorage _store;
+  final KeyStore _store;
   final String base;
   String? _access;
   String? _refresh;
@@ -143,4 +144,36 @@ class Api {
   }
 
   String _deviceName() => kIsWeb ? 'Браузер' : defaultTargetPlatform.name;
+}
+
+/// Где лежат refresh-токен и id устройства.
+/// Телефон — Keychain (iOS) / Keystore (Android) через flutter_secure_storage.
+/// Веб — хранилище браузера: flutter_secure_storage шифрует там через WebCrypto, а браузер даёт его
+/// только на https и localhost. Со стенда по http://<адрес>:8000 запись падала, и вход висел
+/// на «Входим…» (2026-11-24). Защищённого хранилища в браузере всё равно нет.
+class KeyStore {
+  KeyStore([FlutterSecureStorage? secure]) : _secure = kIsWeb ? null : (secure ?? const FlutterSecureStorage());
+  final FlutterSecureStorage? _secure;
+
+  Future<String?> read({required String key}) async {
+    try {
+      if (_secure != null) return await _secure.read(key: key);
+      return (await SharedPreferences.getInstance()).getString(key);
+    } catch (_) {
+      return null; // повреждённая запись — как будто её нет: человек просто войдёт заново
+    }
+  }
+
+  Future<void> write({required String key, required String? value}) async {
+    if (value == null) return delete(key: key);
+    if (_secure != null) return _secure.write(key: key, value: value);
+    await (await SharedPreferences.getInstance()).setString(key, value);
+  }
+
+  Future<void> delete({required String key}) async {
+    try {
+      if (_secure != null) return await _secure.delete(key: key);
+      await (await SharedPreferences.getInstance()).remove(key);
+    } catch (_) {}
+  }
 }

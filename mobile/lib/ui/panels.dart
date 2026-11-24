@@ -257,7 +257,9 @@ class _SwipeBackState extends State<_SwipeBack> {
 
   bool _scrolledTop = true;
 
-  void _down(PointerDownEvent e) { _p0 = e.position; _axis = null; _d = 0; _t0 = DateTime.now(); _armed = false; }
+  void _down(PointerDownEvent e) {
+    if (NoSwipe.hit) { NoSwipe.hit = false; _p0 = null; return; } // лента фото листается сама
+    _p0 = e.position; _axis = null; _d = 0; _t0 = DateTime.now(); _armed = false; }
 
   void _move(PointerMoveEvent e) {
     if (_p0 == null || _axis == 'no') return;
@@ -310,4 +312,14 @@ class _SwipeBackState extends State<_SwipeBack> {
           ),
         ),
       );
+}
+
+/// Область, где жест «назад» не начинается (горизонтальные ленты, как data-noswipe в прототипе).
+/// Нажатие сначала доходит до неё (она глубже в дереве), потом до панели.
+class NoSwipe extends StatelessWidget {
+  const NoSwipe({super.key, required this.child});
+  final Widget child;
+  static bool hit = false;
+  @override
+  Widget build(BuildContext context) => Listener(onPointerDown: (_) => hit = true, child: child);
 }
