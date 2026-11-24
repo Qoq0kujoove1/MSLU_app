@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/perf.dart';
+import '../data/biometric.dart';
 import '../theme/tokens.dart';
 import '../ui/panels.dart';
 import '../ui/shell.dart';
@@ -177,6 +178,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ]),
       const SecHead('Безопасность'),
       ListBox(margin: EdgeInsets.zero, children: [
+        // только если на телефоне есть и настроена биометрия
+        if (app.bioKind != null)
+          Semantics(
+            toggled: app.bioOn,
+            child: Press(
+              scale: .975, label: 'Вход ${bioName(app.bioKind)}',
+              onTap: () { haptic(); app.setBio(!app.bioOn); },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(children: [
+                  Ic(app.bioKind == 'face' ? 'face' : 'finger', size: 22, color: c.ink2), const SizedBox(width: 14),
+                  Expanded(child: Text('Вход ${bioName(app.bioKind)}', style: Fonts.sans(15, color: c.ink))),
+                  Switch2(on: app.bioOn),
+                ]),
+              ),
+            ),
+          ),
         row('lock', 'Сменить пароль на сайте МГЛУ', () {
           app.say('Откроется страница смены пароля на сайте МГЛУ');
           launchUrl(Uri.parse(msluPasswordUrl), mode: LaunchMode.externalApplication);

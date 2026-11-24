@@ -1,11 +1,20 @@
 // Шторка уведомлений (docs/app-spec.md, раздел 13): на весь экран, вниз — закрыть.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/time.dart';
 import '../theme/tokens.dart';
 import '../ui/panels.dart';
 import '../ui/shell.dart';
 import '../ui/widgets.dart';
+
+/// Где обновлять приложение. Ссылки — заглушки до публикации: заменить на страницы приложения в магазинах.
+const appStoreUrl = 'https://apps.apple.com/ru/app/mslu-app/id0000000000';
+const ruStoreUrl = 'https://www.rustore.ru/catalog/app/ru.linguanet.mslu_app';
+
+/// «Вышла версия»: кнопка ведёт в магазин своей платформы (в вебе обновляться не нужно — кнопки нет).
+String? updateUrl() => kIsWeb ? null : defaultTargetPlatform == TargetPlatform.iOS ? appStoreUrl : ruStoreUrl;
 
 void openNotifications(BuildContext context) {
   context.panels.openSheet((context) => const _Sheet());
@@ -34,6 +43,12 @@ class _Sheet extends StatelessWidget {
             Text(n.title, style: Fonts.sans(14.5, w: 600, color: c.ink)),
             const SizedBox(height: 2),
             Text(n.body, style: Fonts.sans(13.5, color: c.ink2, height: 1.4)),
+            if (n.type == 'app_update' && updateUrl() != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Btn(defaultTargetPlatform == TargetPlatform.iOS ? 'Обновить в App Store' : 'Обновить в RuStore', small: true, icon: 'up',
+                    onTap: () => launchUrl(Uri.parse(updateUrl()!), mode: LaunchMode.externalApplication)),
+              ),
           ])),
           const SizedBox(width: 12),
           Text(hm(n.at), style: Fonts.sans(12.5, color: c.ink3)),

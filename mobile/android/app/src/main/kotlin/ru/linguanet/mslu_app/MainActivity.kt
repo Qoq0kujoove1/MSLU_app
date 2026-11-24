@@ -2,11 +2,12 @@ package ru.linguanet.mslu_app
 
 import android.app.ActivityManager
 import android.content.Context
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// FragmentActivity нужна для системного окна биометрии (local_auth)
+class MainActivity : FlutterFragmentActivity() {
     // Сведения об устройстве для экономной графики (lib/core/perf.dart): слабый телефон — без размытия и пульса.
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

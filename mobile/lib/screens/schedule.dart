@@ -43,7 +43,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final wn = academicWeek(day), mon = mondayOf(day);
     final head = TitleHeader('Расписание', sub: '${app.me?.semester ?? ''} семестр · $wn неделя, ${wn.isEven ? 'чётная' : 'нечётная'}');
     final seg = Seg(items: const [('day', 'День'), ('week', 'Неделя'), ('month', 'Месяц')], value: mode, onChanged: (m) => _set(day, m: m));
-    int dots(String k) => app.on(k).where((l) => !l.off).length.clamp(0, 4);
+    // точки дня — по одной на пару, цветом типа занятия (лекция, семинар, практика, лабораторная, экзамен)
+    List<int> dots(String k) => [for (final l in app.on(k)) if (!l.off) l.kind.index];
 
     Widget arrows(String label, VoidCallback prev, VoidCallback next, String what) => Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -64,7 +65,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         final kk = k, sel = k == day, isT = k == tk;
         cells.add(Press(
           scale: .94,
-          label: '${dayNum(k)} ${months[monthIdx(k)]}, пар: ${dots(k)}',
+          label: '${dayNum(k)} ${months[monthIdx(k)]}, пар: ${dots(k).length}',
           onTap: () => _set(kk, m: 'day'),
           child: Container(
             decoration: BoxDecoration(color: sel ? c.ink : c.card, borderRadius: BorderRadius.circular(T.rSm),
@@ -72,7 +73,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Text('${dayNum(k)}', style: Fonts.sans(15, w: 600, color: sel ? c.paper : c.ink)),
               const SizedBox(height: 3),
-              _Dots(dots(k), sel ? AppColors.now : c.blue, 4),
+              _Dots(dots(k), sel: sel, size: 4),
             ]),
           ),
         ));
@@ -84,7 +85,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           mainAxisSpacing: 4, crossAxisSpacing: 4, childAspectRatio: 1 / 1.05,
           children: [for (final w in ws) Center(child: Text(w, style: Fonts.sans(12, w: 500, color: c.ink3))), ...cells],
         ),
-        Hint('Нажмите на число, чтобы открыть день.', pad: const EdgeInsets.fromLTRB(2, 12, 2, 0)),
+        const KindLegend(),
+        Hint('Нажмите на число, чтобы открыть день.', pad: const EdgeInsets.fromLTRB(2, 8, 2, 0)),
       ];
     } else {
       final nav = arrows(rangeLabel(mon, addDays(mon, 5)), () => _set(addDays(day, -7), dir: -1), () => _set(addDays(day, 7), dir: 1), 'ая неделя');
@@ -129,7 +131,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         const SizedBox(height: 3),
                         Text('${dayNum(k)}', style: Fonts.sans(17, w: 600, color: sel ? c.paper : isT ? c.blue : c.ink)),
                         const SizedBox(height: 3),
-                        _Dots(dots(k), sel ? AppColors.now : c.blue, 5),
+                        _Dots(dots(k), sel: sel, size: 5),
                       ]),
                     ),
                   ),
@@ -178,18 +180,45 @@ class _SmallBtn extends StatelessWidget {
   }
 }
 
+/// Точки пар дня цветом типа занятия. До 4 — крупные; 5–7 — мельче и плотнее, чтобы влезли в ячейку;
+/// больше 7 — первые 6 и «+».
 class _Dots extends StatelessWidget {
-  const _Dots(this.n, this.color, this.size);
-  final int n;
-  final Color color;
+  const _Dots(this.kinds, {required this.sel, required this.size});
+  final List<int> kinds;
+  final bool sel;
   final double size;
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: size,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < n; i++) Container(width: size, height: size, margin: EdgeInsets.symmetric(horizontal: size * .3), decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final c = context.c, many = kinds.length > 4, d = many ? size * .8 : size, gap = many ? d * .45 : d * .6;
+    final shown = kinds.length > 7 ? kinds.take(6).toList() : kinds;
+    return SizedBox(
+      height: size,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final k in shown)
+          Container(width: d, height: d, margin: EdgeInsets.symmetric(horizontal: gap / 2),
+              decoration: BoxDecoration(color: c.kindOn(k, inverse: sel), shape: BoxShape.circle)),
+        if (kinds.length > 7) Text('+', style: Fonts.sans(size * 2, w: 700, color: sel ? c.paper : c.ink3, height: .5)),
+      ]),
+    );
+  }
+}
+
+/// Обозначения цветов типов занятий (под месяцем).
+class KindLegend extends StatelessWidget {
+  const KindLegend({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    Widget item(int i, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: c.kindOn(i), shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Text(t, style: Fonts.sans(12.5, w: 500, color: c.ink2)),
+        ]);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 12, 2, 0),
+      child: Wrap(spacing: 12, runSpacing: 6, children: [item(0, 'Лекция'), item(1, 'Семинар'), item(2, 'Практика'), item(3, 'Лабораторная'), item(4, 'Экзамен')]),
+    );
+  }
 }
 
 /// Листание: въезжает со стороны листания на 22 px, шапка и переключатели стоят на месте.

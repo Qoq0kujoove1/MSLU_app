@@ -225,7 +225,6 @@ class _PullToRefreshState extends State<PullToRefresh> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
     return Listener(
       onPointerDown: (e) { if (_atTop && !_busy) _y0 = e.position.dy; },
       onPointerMove: (e) {
@@ -250,21 +249,12 @@ class _PullToRefreshState extends State<PullToRefresh> with SingleTickerProvider
           ),
           if (_pull > 0)
             Positioned(
-              top: MediaQuery.paddingOf(context).top + _pull - 40,
+              top: MediaQuery.paddingOf(context).top + _pull - 46,
               left: 0, right: 0,
-              child: Center(
+              child: IgnorePointer(
                 child: Opacity(
-                  opacity: (_pull / T.pullLimit).clamp(0, 1),
-                  child: Container(
-                    width: 38, height: 38,
-                    decoration: BoxDecoration(color: c.card, shape: BoxShape.circle,
-                        boxShadow: const [BoxShadow(color: Color(0x2E0B1B3A), blurRadius: 14, offset: Offset(0, 4))]),
-                    alignment: Alignment.center,
-                    child: RotationTransition(
-                      turns: _busy ? _spin : AlwaysStoppedAnimation(_pull / 90),
-                      child: Ic('refresh', size: 20, color: _armed || _busy ? c.blue : c.ink3),
-                    ),
-                  ),
+                  opacity: (_pull / 30).clamp(0, 1),
+                  child: _PullBadge(progress: (_pull / T.pullLimit).clamp(0, 1), armed: _armed, busy: _busy, spin: _spin),
                 ),
               ),
             ),
@@ -272,6 +262,54 @@ class _PullToRefreshState extends State<PullToRefresh> with SingleTickerProvider
       ),
     );
   }
+}
+
+/// Индикатор «потянуть — обновить»: кольцо заполняется по мере протягивания, у порога кружок
+/// заливается акцентом и подпись меняется на «Отпустите»; во время обновления крутится дуга.
+class _PullBadge extends StatelessWidget {
+  const _PullBadge({required this.progress, required this.armed, required this.busy, required this.spin});
+  final double progress;
+  final bool armed, busy;
+  final Animation<double> spin;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, on = armed || busy;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      AnimatedScale(
+        scale: on ? 1.08 : 1, duration: const Duration(milliseconds: 220), curve: Curves.easeOutBack,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 40, height: 40,
+          decoration: BoxDecoration(color: on ? c.blue : c.card, shape: BoxShape.circle, border: Border.all(color: on ? c.blue : c.line)),
+          child: Stack(alignment: Alignment.center, children: [
+            if (!busy) CustomPaint(size: const Size(40, 40), painter: _Ring(progress, on ? const Color(0x00000000) : c.blue)),
+            if (busy) RotationTransition(turns: spin, child: CustomPaint(size: const Size(40, 40), painter: _Ring(.28, const Color(0xFFFFFFFF)))),
+            Transform.rotate(angle: progress * 3.4, child: Ic(busy ? 'refresh' : 'down', size: 18, color: on ? const Color(0xFFFFFFFF) : c.ink2)),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 6),
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 160),
+        child: Text(busy ? 'Обновляем…' : armed ? 'Отпустите — обновим' : 'Потяните, чтобы обновить',
+            key: ValueKey('$busy$armed'), style: Fonts.sans(12.5, w: 600, color: on ? c.accentText : c.ink3)),
+      ),
+    ]);
+  }
+}
+
+class _Ring extends CustomPainter {
+  _Ring(this.part, this.color);
+  final double part;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size s) {
+    if (part <= 0) return;
+    final p = Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeCap = StrokeCap.round..color = color;
+    canvas.drawArc((Offset.zero & s).deflate(3), -1.5708, 6.2832 * part, false, p);
+  }
+  @override
+  bool shouldRepaint(_Ring o) => o.part != part || o.color != color;
 }
 
 extension BannerX on AppState {
@@ -371,7 +409,13 @@ class _GlassNavState extends State<_GlassNav> with SingleTickerProviderStateMixi
           if (tabs[h].$1 != widget.ctl.tab) { context.goTab(tabs[h].$1); } else { _to = -1; _moved(); }
         },
         onPointerCancel: (_) => setState(() { _x0 = null; _lensX = null; _hover = null; }),
-        child: ClipRRect(
+        // в светлой теме белое стекло на светлом фоне сливалось: мягкая тень снизу отделяет меню от экрана
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: c.dark ? null : const [BoxShadow(color: Color(0x240B1B3A), blurRadius: 22, spreadRadius: -6, offset: Offset(0, 8))],
+          ),
+          child: ClipRRect(
           borderRadius: BorderRadius.circular(32),
           child: _glass(
             lite,
@@ -381,7 +425,7 @@ class _GlassNavState extends State<_GlassNav> with SingleTickerProviderStateMixi
                 height: 64,
                 padding: const EdgeInsets.all(5),
                 // экономно: без размытия, почти непрозрачная заливка — меню читается и без стекла
-                color: c.card.withValues(alpha: lite ? .96 : (c.dark ? .60 : .52)),
+                color: c.card.withValues(alpha: lite ? .96 : (c.dark ? .60 : .66)),
                 child: Stack(children: [
                   AnimatedBuilder(
                     animation: _pill,
@@ -441,6 +485,7 @@ class _GlassNavState extends State<_GlassNav> with SingleTickerProviderStateMixi
               ),
             ),
           ),
+          ),
         ),
       ),
     );
@@ -469,12 +514,14 @@ class _Rim extends CustomPainter {
   final bool dark;
   @override
   void paint(Canvas canvas, Size s) {
-    final a = dark ? [.26, .06, .02, .10] : [.75, .18, .06, .35];
+    // в тёмной теме — светлый кант; в светлой белый кант на белом не виден, поэтому тонкая тёмная линия
+    final a = dark ? [.26, .06, .02, .10] : [.10, .07, .07, .12];
+    final base = dark ? const Color(0xFFFFFFFF) : const Color(0xFF0B1B3A);
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
       ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .35, .65, 1],
-              colors: [for (final x in a) const Color(0xFFFFFFFF).withValues(alpha: x)])
+              colors: [for (final x in a) base.withValues(alpha: x)])
           .createShader(Offset.zero & s);
     canvas.drawRRect(RRect.fromRectAndRadius((Offset.zero & s).deflate(.5), const Radius.circular(32)), p);
   }
