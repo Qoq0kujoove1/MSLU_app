@@ -34,6 +34,12 @@ class AppColors {
   // Один и тот же набор — один и тот же объект: тогда AppColorsScope не будит всё дерево
   // при каждом обновлении данных (сравнение по ссылке), а только при смене темы или иконки.
   static final _cache = <String, AppColors>{};
+  /// Цвета типов занятий для тёмной плашки выбранного дня: берём из противоположной темы (там они контрастнее).
+  Color kindOn(int i, {bool inverse = false}) {
+    final k = inverse ? AppColors.of(!dark, 'classic') : this;
+    return [k.lec, k.sem, k.prac, k.lab, k.exam][i];
+  }
+
   static AppColors of(bool dark, String accent) => _cache.putIfAbsent('$dark$accent', () => _make(dark, accent));
   static AppColors _make(bool dark, String accent) {
     final a = (accents[accent] ?? accents['classic']!)[dark ? 1 : 0];
@@ -43,7 +49,7 @@ class AppColors {
             ink: const Color(0xFFEAF0FF), ink2: const Color(0xFFAEB9D6), ink3: const Color(0xFF8A96B6),
             paper: const Color(0xFF0A1224), card: const Color(0xFF121D38), line: const Color(0xFF22304F),
             blue: a[0], blueInk: a[1], blueSoft: a[2],
-            lec: const Color(0xFF6E93FF), sem: const Color(0xFF3FD0C9), prac: const Color(0xFFB393FF),
+            lec: const Color(0xFF6E93FF), sem: const Color(0xFF3FD0C9), prac: const Color(0xFFFF9F5A),
             lab: const Color(0xFFFF8FC0), exam: const Color(0xFFFF8A84),
             ok: const Color(0xFF4ED391), okSoft: const Color(0xFF10301F),
             warn: const Color(0xFFFFC25C), warnSoft: const Color(0xFF3A2A08),
@@ -55,7 +61,7 @@ class AppColors {
             ink: const Color(0xFF0B1B3A), ink2: const Color(0xFF4A5878), ink3: const Color(0xFF7A86A3),
             paper: const Color(0xFFF3F6FB), card: const Color(0xFFFFFFFF), line: const Color(0xFFE1E7F2),
             blue: a[0], blueInk: a[1], blueSoft: a[2],
-            lec: const Color(0xFF1F4FD8), sem: const Color(0xFF0E8F8A), prac: const Color(0xFF7A4FD8),
+            lec: const Color(0xFF1F4FD8), sem: const Color(0xFF0E8F8A), prac: const Color(0xFFD9620B),
             lab: const Color(0xFFC2347A), exam: const Color(0xFFC2312D),
             ok: const Color(0xFF14804F), okSoft: const Color(0xFFE1F5EA),
             warn: const Color(0xFFA66100), warnSoft: const Color(0xFFFFF1D6),

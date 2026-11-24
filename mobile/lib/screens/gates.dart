@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/time.dart';
 import '../data/app_state.dart';
+import '../data/biometric.dart';
 import '../theme/tokens.dart';
 import '../ui/panels.dart';
 import '../ui/shell.dart';
@@ -159,6 +160,58 @@ class _LoginState extends State<Login> with SingleTickerProviderStateMixin {
   }
 }
 
+/// Сессия сохранена, вход по биометрии включён: системное окно открывается само;
+/// отменили — кнопка «Войти …» вызывает его снова, «Войти с паролем» — обычный вход.
+class Locked extends StatefulWidget {
+  const Locked({super.key});
+  @override
+  State<Locked> createState() => _LockedState();
+}
+
+class _LockedState extends State<Locked> {
+  bool busy = false, failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _go());
+  }
+
+  Future<void> _go() async {
+    if (busy) return;
+    setState(() { busy = true; failed = false; });
+    final ok = await context.appRead.unlock();
+    if (mounted && !ok) setState(() { busy = false; failed = true; });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, app = context.app, name = bioName(app.bioKind);
+    return ColoredBox(
+      color: c.paper,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [ClipRRect(borderRadius: BorderRadius.circular(11), child: AppIcon(app.icon, size: 44)), const SizedBox(width: 12), Text('MSLU App', style: Fonts.serif(22, color: c.ink))]),
+            const Spacer(),
+            Center(child: Press(onTap: _go, label: 'Войти $name', child: IconTile(app.bioKind == 'face' ? 'face' : 'finger', size: 88, radius: 28, fg: c.blue))),
+            const SizedBox(height: 22),
+            Text('Приложение защищено', textAlign: TextAlign.center, style: Fonts.serif(28, color: c.ink)),
+            const SizedBox(height: 8),
+            Text(failed ? 'Не получилось. Попробуйте ещё раз или войдите с паролем.' : 'Подтвердите, что это вы',
+                textAlign: TextAlign.center, style: Fonts.sans(15, color: failed ? c.bad : c.ink2, height: 1.4)),
+            const Spacer(),
+            Btn('Войти $name', icon: app.bioKind == 'face' ? 'face' : 'finger', busy: busy, onTap: _go),
+            const SizedBox(height: 10),
+            Btn('Войти с паролем', ghost: true, onTap: () => app.signOut()),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// Экран ошибки: картинка-плитка, заголовок, текст, 1–2 кнопки.
 class ErrorPage extends StatefulWidget {
   const ErrorPage({super.key, required this.icon, required this.title, required this.text, required this.a, this.b, this.tone = '', this.code});
@@ -214,6 +267,7 @@ Widget gatePage(BuildContext context, Gate g) {
   return switch (g) {
     Gate.splash => const Splash(),
     Gate.login => const Login(),
+    Gate.locked => const Locked(),
     Gate.loading => const Loading(),
     Gate.offline => ErrorPage(icon: 'wifi', title: 'Нет сети', text: 'Чтобы загрузить расписание в первый раз, нужен интернет. Подключитесь к Wi-Fi или мобильной сети.', a: ('Повторить', retry)),
     Gate.server => ErrorPage(icon: 'server', title: 'Сервер не отвечает', text: 'Проблема на нашей стороне, ваши данные в безопасности. Попробуйте через пару минут.',

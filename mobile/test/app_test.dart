@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:mslu_app/core/perf.dart';
 import 'package:mslu_app/data/api.dart';
 import 'package:mslu_app/data/app_state.dart';
+import 'package:mslu_app/data/biometric.dart';
 import 'package:mslu_app/main.dart';
 import 'package:mslu_app/screens/home.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,6 +55,17 @@ class FakeServer {
       _ => j({'error': {'code': 'NOT_FOUND', 'message': 'нет'}}, 404),
     };
   }
+}
+
+/// Биометрия для тестов: отвечает по очереди из answers (по умолчанию «подтверждено»).
+class FakeBio extends Biometric {
+  FakeBio(this.answers);
+  final List<bool> answers;
+  int asked = 0;
+  @override
+  Future<String?> kind() async => 'finger';
+  @override
+  Future<bool> confirm(String reason) async { asked++; return answers.isEmpty ? true : answers.removeAt(0); }
 }
 
 Future<(AppState, FakeServer)> boot(WidgetTester t) async {
@@ -219,5 +231,49 @@ void main() {
     await t.pump();
     expect(find.byType(BackdropFilter), findsOneWidget);
     await done(t, st);
+  });
+
+  testWidgets('вход по отпечатку: включается в профиле, при следующем запуске — экран разблокировки', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final srv = FakeServer();
+    final prefs = await SharedPreferences.getInstance();
+    await t.binding.setSurfaceSize(const Size(393, 852));
+    AppState make(FakeBio b) => AppState(api: Api(client: MockClient(srv.handle), base: 'http://test'), prefs: prefs, pollEvery: const Duration(hours: 1), bio: b);
+
+    // первый запуск: вход паролем, затем включаем отпечаток (включение требует подтверждения)
+    final st = make(FakeBio([false]));
+    await t.pumpWidget(MsluApp(state: st));
+    await t.runAsync(st.start);
+    await t.pump(const Duration(milliseconds: 400));
+    await signIn(t, st);
+    await t.runAsync(() => st.setBio(true));
+    expect(st.bioOn, isFalse, reason: 'не подтвердили — не включаем');
+    await t.runAsync(() => st.setBio(true));
+    expect(st.bioOn, isTrue);
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpWidget(const SizedBox());
+    st.dispose();
+
+    // второй запуск: сессия сохранена — сначала отпечаток; первая попытка неудачная, вторая — вход
+    final bio = FakeBio([false, true]);
+    final st2 = make(bio);
+    await t.pumpWidget(MsluApp(state: st2));
+    await t.runAsync(st2.start);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(st2.gate, Gate.locked);
+    await t.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds: 50)); });
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Приложение защищено'), findsOneWidget);
+    expect(find.textContaining('Не получилось'), findsOneWidget);
+    await t.runAsync(() => st2.unlock());
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Привет, Анна'), findsOneWidget);
+    expect(bio.asked, 2);
+
+    // выход — биометрия выключается, следующий вход паролем
+    await t.runAsync(() => st2.signOut());
+    expect(st2.bioOn, isFalse);
+    await done(t, st2);
   });
 }
