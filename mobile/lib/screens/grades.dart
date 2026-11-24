@@ -129,11 +129,8 @@ class _StaggerState extends State<_Stagger> with SingleTickerProviderStateMixin 
     if (_a.value == 0 && !_a.isAnimating) Future.delayed(Duration(milliseconds: 20 + widget.i.clamp(0, 10) * 24), () { if (mounted) _a.forward(); });
   }
   @override
-  void dispose() { _a.dispose(); super.dispose(); }
+  void dispose() { _t.dispose(); _a.dispose(); super.dispose(); }
+  late final _t = CurvedAnimation(parent: _a, curve: T.ease);
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _a,
-        builder: (_, child) { final t = T.ease.transform(_a.value); return Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child)); },
-        child: widget.child,
-      );
+  Widget build(BuildContext context) => FadeSlide(t: _t, from: const Offset(0, 8), child: widget.child);
 }

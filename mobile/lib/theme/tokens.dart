@@ -31,7 +31,11 @@ class AppColors {
   /// Текст «акцентного» цвета: в светлой теме сам акцент, в тёмной — светлый вариант.
   Color get accentText => dark ? blueInk : blue;
 
-  static AppColors of(bool dark, String accent) {
+  // Один и тот же набор — один и тот же объект: тогда AppColorsScope не будит всё дерево
+  // при каждом обновлении данных (сравнение по ссылке), а только при смене темы или иконки.
+  static final _cache = <String, AppColors>{};
+  static AppColors of(bool dark, String accent) => _cache.putIfAbsent('$dark$accent', () => _make(dark, accent));
+  static AppColors _make(bool dark, String accent) {
     final a = (accents[accent] ?? accents['classic']!)[dark ? 1 : 0];
     return dark
         ? AppColors(
@@ -72,6 +76,8 @@ class AppColors {
   };
 
   static AppColors lerp(AppColors a, AppColors b, double t) {
+    if (t >= 1 || identical(a, b)) return b;
+    if (t <= 0) return a;
     Color l(Color x, Color y) => Color.lerp(x, y, t)!;
     return AppColors(
       dark: t < .5 ? a.dark : b.dark,

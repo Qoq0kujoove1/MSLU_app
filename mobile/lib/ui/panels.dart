@@ -92,49 +92,83 @@ class _PanelHostState extends State<PanelHost> with TickerProviderStateMixin {
     }
   }
 
+  // Раздел (base) всегда стоит первым в одном и том же Stack: открытие и закрытие панели его не пересоздаёт
+  // (раньше пересоздавался весь раздел вместе с меню — заметная заминка и сброс прокрутки).
+  // Панель и экран под ней строятся один раз на жест, а не каждый кадр: в кадре меняются только сдвиг,
+  // затемнение (полупрозрачная заливка поверх, а не фильтр всего экрана) и тень-полоска у края.
   @override
   Widget build(BuildContext context) {
     final st = widget.panels.stack;
-    if (st.isEmpty) return widget.base;
-    final top = st.last;
-    final under = st.length > 1 ? _PanelFrame(spec: st[st.length - 2]) : widget.base;
+    final top = st.isEmpty ? null : st.last;
+    final sheet = top?.sheet ?? false;
+    final base = RepaintBoundary(child: widget.base);
+    final underPanel = st.length > 1 ? RepaintBoundary(child: _PanelFrame(spec: st[st.length - 2])) : null;
+    final panel = top == null
+        ? null
+        : RepaintBoundary(
+            child: _SwipeBack(
+              key: top.key,
+              down: sheet,
+              onStart: () => setState(() => _dragging = true),
+              onMove: (p) => _drag.value = p,
+              onEnd: _finish,
+              child: _PanelFrame(spec: top, animateIn: true),
+            ),
+          );
     return AnimatedBuilder(
       animation: _drag,
       builder: (context, _) {
-        final q = _drag.value;
+        final q = top == null ? 1.0 : _drag.value;
         final size = MediaQuery.sizeOf(context);
-        final showUnder = _dragging || q > 0;
-        Widget underW = top.sheet
-            ? Transform.scale(scale: .96 + .04 * q, child: under)
-            : Transform.translate(offset: Offset(-size.width * .16 * (1 - q), 0), child: under);
-        underW = ColorFiltered(colorFilter: _brightness(top.sheet ? .94 + .06 * q : .9 + .1 * q), child: underW);
+        final showUnder = top == null || _dragging || q > 0;
+        // экран под панелью: сдвинут на −16 % (под шторкой — уменьшен) и притемнён, к концу жеста встаёт на место
+        final m = sheet
+            ? (Matrix4.identity()
+              ..translateByDouble(size.width / 2, size.height / 2, 0, 1)
+              ..scaleByDouble(.96 + .04 * q, .96 + .04 * q, 1, 1)
+              ..translateByDouble(-size.width / 2, -size.height / 2, 0, 1))
+            : Matrix4.translationValues(-size.width * .16 * (1 - q), 0, 0);
+        final dim = (sheet ? .06 : .1) * (1 - q);
+        Widget layer(Widget child, bool visible) => Offstage(
+              offstage: !visible,
+              child: TickerMode(
+                enabled: visible,
+                child: Stack(children: [
+                  Transform(transform: m, child: child),
+                  if (dim > 0) Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Color.fromRGBO(0, 0, 0, dim)))),
+                ]),
+              ),
+            );
+        final edge = sheet ? Offset(0, size.height * q) : Offset(size.width * q, 0);
         return Stack(children: [
-          Offstage(offstage: !showUnder, child: TickerMode(enabled: showUnder, child: underW)),
-          Transform.translate(
-            offset: top.sheet ? Offset(0, size.height * q) : Offset(size.width * q, 0),
-            child: Opacity(
-              opacity: _closing ? (1 - q).clamp(0, 1) : 1,
-              child: _SwipeBack(
-                key: top.key,
-                down: top.sheet,
-                onStart: () => setState(() => _dragging = true),
-                onMove: (p) => _drag.value = p,
-                onEnd: _finish,
+          layer(base, underPanel == null && showUnder),
+          if (underPanel != null) layer(underPanel, showUnder),
+          if (top != null && showUnder) // тень у края панели: градиентная полоска вместо размытой тени на весь экран
+            Positioned(
+              left: sheet ? 0 : edge.dx - 24, top: sheet ? edge.dy - 24 : 0,
+              width: sheet ? size.width : 24, height: sheet ? 24 : size.height,
+              child: IgnorePointer(
                 child: DecoratedBox(
-                  decoration: BoxDecoration(boxShadow: showUnder
-                      ? [BoxShadow(color: const Color(0x730B1B3A), blurRadius: 40, spreadRadius: -18, offset: top.sheet ? const Offset(0, -18) : const Offset(-18, 0))]
-                      : null),
-                  child: _PanelFrame(spec: top, animateIn: true),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: sheet ? Alignment.bottomCenter : Alignment.centerRight,
+                      end: sheet ? Alignment.topCenter : Alignment.centerLeft,
+                      colors: const [Color(0x260B1B3A), Color(0x000B1B3A)],
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+          if (panel != null)
+            Transform.translate(
+              offset: edge,
+              // гаснет только уезжая; пока палец ведёт — плотная (Opacity 1 слоя не создаёт)
+              child: Opacity(opacity: _closing ? (1 - q).clamp(0, 1) : 1, child: panel),
+            ),
         ]);
       },
     );
   }
-
-  ColorFilter _brightness(double b) => ColorFilter.matrix([b, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, 1, 0]);
 }
 
 /// Панель: шапка «‹ Заголовок» и прокручиваемое тело. Шторка рисует шапку сама.
@@ -222,16 +256,20 @@ class _CoverInState extends State<_CoverIn> with SingleTickerProviderStateMixin 
     if (MediaQuery.of(context).disableAnimations) { _a.value = 1; } else if (!_a.isAnimating && _a.value == 0) { _a.forward(); }
   }
   @override
-  void dispose() { _a.dispose(); super.dispose(); }
+  void dispose() { _t.dispose(); _a.dispose(); super.dispose(); }
+  late final _t = CurvedAnimation(parent: _a, curve: T.ease);
+  // слоем, без перестройки содержимого панели каждый кадр
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _a,
-        builder: (_, child) {
-          final t = T.ease.transform(_a.value);
-          return Opacity(opacity: t, child: Transform.translate(offset: widget.up ? Offset(0, 26 * (1 - t)) : Offset(26 * (1 - t), 0), child: child));
-        },
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return FadeTransition(
+      opacity: _t,
+      child: SlideTransition(
+        position: Tween(begin: widget.up ? Offset(0, 26 / size.height) : Offset(26 / size.width, 0), end: Offset.zero).animate(_t),
         child: widget.child,
-      );
+      ),
+    );
+  }
 }
 
 /// Жест «назад»: стартует после 14 px явно горизонтального (или, у шторки, вертикального) движения;

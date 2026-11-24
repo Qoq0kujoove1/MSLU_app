@@ -139,6 +139,7 @@ class _MapState extends State<_Map> {
           const SecHead('Как добраться', top: 6),
           CardBox(
             pad: EdgeInsets.zero,
+            clip: true, // голубая подсказка внизу — по скруглению
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -256,7 +257,7 @@ class _Photos extends StatelessWidget {
                     child: SizedBox(
                       width: w,
                       child: Stack(fit: StackFit.expand, children: [
-                        Image.asset('assets/photos/$file', fit: BoxFit.cover),
+                        Image.asset('assets/photos/$file', fit: BoxFit.cover, cacheWidth: (w * MediaQuery.devicePixelRatioOf(context)).round()),
                         Positioned(
                           left: 0,
                           right: 0,

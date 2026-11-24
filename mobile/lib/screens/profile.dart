@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' show Material, MaterialType, TextField, I
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/perf.dart';
 import '../theme/tokens.dart';
 import '../ui/panels.dart';
 import '../ui/shell.dart';
@@ -145,6 +146,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(appIconNames[app.icon] ?? '', style: Fonts.sans(14, color: c.ink3)), const SizedBox(width: 6),
               Ic('chev', size: 18, color: c.ink3),
             ]),
+          ),
+        ),
+        // экономная графика: без размытия под меню, пульса и перелива; сама включается на слабом телефоне
+        ValueListenableBuilder<bool>(
+          valueListenable: Perf.lite,
+          builder: (context, lite, _) => Semantics(
+            toggled: lite,
+            child: Press(
+              scale: .975, label: 'Экономная графика',
+              onTap: () { haptic(); app.setPref('fx', lite ? 'full' : 'lite'); },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Экономная графика', style: Fonts.sans(15, color: c.ink)),
+                      const SizedBox(height: 2),
+                      Text(app.pref('fx').isEmpty && Perf.auto ? 'Включилась сама: телефону тяжело' : 'Без размытия и пульса — плавнее на слабых телефонах',
+                          style: Fonts.sans(12.5, color: c.ink3, height: 1.3)),
+                    ]),
+                  ),
+                  const SizedBox(width: 10),
+                  Switch2(on: lite),
+                ]),
+              ),
+            ),
           ),
         ),
       ]),
