@@ -1,5 +1,6 @@
 // «Пары»: день, неделя, месяц (docs/app-spec.md, раздел 6).
-// Свайп вправо — предыдущий день/неделя; вперёд — стрелкой или полосой дней.
+// Листание пальцем в обе стороны: влево — следующий день / неделя / месяц, вправо — предыдущий;
+// лента идёт за пальцем, отпустили за порогом — уезжает, новая въезжает с другой стороны.
 import 'package:flutter/widgets.dart';
 
 import '../core/perf.dart';
@@ -19,14 +20,66 @@ class ScheduleScreen extends StatefulWidget {
   State<ScheduleScreen> createState() => _ScheduleScreenState();
 }
 
-class _ScheduleScreenState extends State<ScheduleScreen> {
+class _ScheduleScreenState extends State<ScheduleScreen> with SingleTickerProviderStateMixin {
   String mode = 'day';
   late String day = ScheduleScreen.openDay ?? todayKey();
   int _dir = 0;
   int _gen = 0;
+  /// Сдвиг ленты под пальцем (px): двигается только лента, шапка и переключатели стоят.
+  final _off = ValueNotifier<double>(0);
+  late final _out = AnimationController(vsync: this);
+  bool _flipping = false;
 
   @override
   void initState() { super.initState(); ScheduleScreen.openDay = null; }
+  @override
+  void dispose() { _out.dispose(); _off.dispose(); super.dispose(); }
+
+  String _step(int dir) => switch (mode) {
+        'month' => addMonths(day, dir),
+        'week' => addDays(day, 7 * dir),
+        _ => _skipSunday(addDays(day, dir), dir),
+      };
+  String _skipSunday(String k, int dir) => weekdayIdx(k) == 6 ? addDays(k, dir) : k;
+
+  /// Перелистнуть: старая лента уезжает в сторону листания (с того места, где её отпустил палец), потом новая въезжает.
+  Future<void> _go(String d, int dir) async {
+    if (_flipping) return;
+    final w = MediaQuery.sizeOf(context).width;
+    if (dir != 0 && !MediaQuery.of(context).disableAnimations) {
+      _flipping = true;
+      final from = _off.value, to = -dir * w * .45;
+      _out.duration = Duration(milliseconds: (150 * (1 - (from / to).clamp(0.0, 1.0)) + 60).round());
+      void tick() => _off.value = from + (to - from) * Curves.easeIn.transform(_out.value);
+      _out.addListener(tick);
+      await _out.forward(from: 0);
+      _out.removeListener(tick);
+      _flipping = false;
+      if (!mounted) return;
+    }
+    _off.value = 0;
+    _set(d, dir: dir);
+  }
+
+  /// Отпустили, не дотянув: лента пружиной возвращается.
+  Future<void> _back() async {
+    final from = _off.value;
+    _out.duration = const Duration(milliseconds: 260);
+    void tick() => _off.value = from * (1 - Curves.easeOutBack.transform(_out.value));
+    _out.addListener(tick);
+    await _out.forward(from: 0);
+    _out.removeListener(tick);
+    _off.value = 0;
+  }
+
+  String _label(int dir) {
+    final k = _step(dir);
+    return switch (mode) {
+      'month' => monthsN[monthIdx(k)],
+      'week' => dir < 0 ? 'Прошлая неделя' : 'Следующая неделя',
+      _ => '${dayNum(k)} ${months[monthIdx(k)]}',
+    };
+  }
 
   void _set(String d, {int dir = 0, String? m}) {
     if (weekdayIdx(d) == 6 && (m ?? mode) == 'day') d = addDays(d, dir < 0 ? -1 : 1); // воскресенье пропускаем
@@ -79,7 +132,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         ));
       }
       body = [
-        arrows('${monthsN[monthIdx(day)]} ${day.substring(0, 4)}', () => _set(addMonths(day, -1), dir: -1), () => _set(addMonths(day, 1), dir: 1), 'ий месяц'),
+        arrows('${monthsN[monthIdx(day)]} ${day.substring(0, 4)}', () => _go(addMonths(day, -1), -1), () => _go(addMonths(day, 1), 1), 'ий месяц'),
         GridView.count(
           crossAxisCount: 7, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 4, crossAxisSpacing: 4, childAspectRatio: 1 / 1.05,
@@ -89,7 +142,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         Hint('Нажмите на число, чтобы открыть день.', pad: const EdgeInsets.fromLTRB(2, 8, 2, 0)),
       ];
     } else {
-      final nav = arrows(rangeLabel(mon, addDays(mon, 5)), () => _set(addDays(day, -7), dir: -1), () => _set(addDays(day, 7), dir: 1), 'ая неделя');
+      final nav = arrows(rangeLabel(mon, addDays(mon, 5)), () => _go(addDays(day, -7), -1), () => _go(addDays(day, 7), 1), 'ая неделя');
       if (mode == 'week') {
         body = [
           nav,
@@ -114,30 +167,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           nav,
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: Row(children: [
-              for (var i = 0; i < 6; i++) () {
-                final k = addDays(mon, i), sel = k == day, isT = k == tk;
-                return Expanded(
-                  child: Press(
-                    scale: .94,
-                    label: dayLabel(k),
-                    onTap: () => _set(k, dir: k.compareTo(day)),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      padding: const EdgeInsets.fromLTRB(0, 8, 0, 9),
-                      decoration: BoxDecoration(color: sel ? c.ink : c.card, borderRadius: BorderRadius.circular(T.rSm), border: Border.all(color: sel ? c.ink : c.line)),
-                      child: Column(children: [
-                        Text(ws[i], style: Fonts.sans(12, w: 500, color: sel ? c.paper.withValues(alpha: .75) : c.ink3)),
-                        const SizedBox(height: 3),
-                        Text('${dayNum(k)}', style: Fonts.sans(17, w: 600, color: sel ? c.paper : isT ? c.blue : c.ink)),
-                        const SizedBox(height: 3),
-                        _Dots(dots(k), sel: sel, size: 5),
-                      ]),
-                    ),
-                  ),
-                );
-              }(),
-            ]),
+            child: _DayStrip(
+              mon: mon, day: day, today: tk, dots: dots,
+              onPick: (k) { if (k != day) _go(k, k.compareTo(day)); },
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -151,18 +184,31 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       }
     }
 
-    return _DaySwipe(
-      enabled: mode != 'month',
-      label: () => mode == 'week' ? 'Прошлая неделя' : '${dayNum(_prevDay())} ${months[monthIdx(_prevDay())]}',
-      onBack: () => _set(mode == 'week' ? addDays(day, -7) : _prevDay(), dir: -1),
+    // стрелки (и полоса дней) стоят на месте — за пальцем идёт только лента под ними
+    final fixedN = body.length > 1 ? (mode == 'day' ? 2 : 1) : 0;
+    final stripAbove = body.sublist(0, fixedN);
+    body.removeRange(0, fixedN);
+    final w = MediaQuery.sizeOf(context).width;
+    return _Swipe(
+      enabled: !(app.pending && app.lessons.isEmpty),
+      off: _off,
+      busy: () => _flipping,
+      label: _label,
+      onEnd: (dir) => dir == 0 ? _back() : _go(_step(dir), dir),
       child: ScreenScroll(children: [
-        head, seg,
-        _SoftIn(key: ValueKey('$mode$_gen'), dir: _dir, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body)),
+        head, seg, ...stripAbove,
+        // лента: идёт за пальцем и гаснет к краю; новая въезжает со стороны листания
+        ValueListenableBuilder<double>(
+          valueListenable: _off,
+          builder: (_, dx, child) => Transform.translate(
+            offset: Offset(dx, 0),
+            child: Opacity(opacity: (1 - dx.abs() / w * 1.4).clamp(0.0, 1.0), child: child),
+          ),
+          child: _SoftIn(key: ValueKey('$mode$_gen'), dir: _dir, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body)),
+        ),
       ]),
     );
   }
-
-  String _prevDay() { var k = addDays(day, -1); if (weekdayIdx(k) == 6) k = addDays(k, -1); return k; }
 }
 
 class _SmallBtn extends StatelessWidget {
@@ -242,43 +288,46 @@ class _SoftInState extends State<_SoftIn> with SingleTickerProviderStateMixin {
   late final _t = CurvedAnimation(parent: _a, curve: T.ease);
   @override
   Widget build(BuildContext context) =>
-      FadeSlide(t: _t, from: Offset(widget.dir.sign * 22.0, widget.dir == 0 ? 8 : 0), child: widget.child);
+      FadeSlide(t: _t, from: Offset(widget.dir.sign * 56.0, widget.dir == 0 ? 8 : 0), child: widget.child);
 }
 
-/// Свайп вправо — предыдущий день. Подсказка у края с датой, на четверти ширины — цветная + вибрация.
-class _DaySwipe extends StatefulWidget {
-  const _DaySwipe({required this.child, required this.enabled, required this.label, required this.onBack});
+/// Листание пальцем: начинается после 14 px явно горизонтального движения (вертикальная прокрутка — не наша);
+/// решает расстояние (четверть ширины) или резкий рывок; на пороге — лёгкая вибрация.
+class _Swipe extends StatefulWidget {
+  const _Swipe({required this.child, required this.enabled, required this.off, required this.busy, required this.label, required this.onEnd});
   final Widget child;
   final bool enabled;
-  final String Function() label;
-  final VoidCallback onBack;
+  final ValueNotifier<double> off;
+  final bool Function() busy;
+  final String Function(int dir) label;
+  /// −1 — назад, 1 — вперёд, 0 — не дотянули.
+  final ValueChanged<int> onEnd;
   @override
-  State<_DaySwipe> createState() => _DaySwipeState();
+  State<_Swipe> createState() => _SwipeState();
 }
 
-class _DaySwipeState extends State<_DaySwipe> {
+class _SwipeState extends State<_Swipe> {
   Offset? _p0;
   String? _axis;
-  double _dx = 0;
   bool _armed = false;
   DateTime _t0 = DateTime.now(), _lastScroll = DateTime(2000);
 
   void _end(bool cancel) {
     if (_axis == 'x') {
-      final ms = DateTime.now().difference(_t0).inMilliseconds.clamp(1, 1 << 30);
-      final go = !cancel && (_armed || (_dx / ms > T.flickV && _dx > T.flickMin));
-      if (go) { if (!_armed) haptic(); widget.onBack(); }
+      final dx = widget.off.value, ms = DateTime.now().difference(_t0).inMilliseconds.clamp(1, 1 << 30);
+      final go = !cancel && (_armed || (dx.abs() / ms > T.flickV && dx.abs() > T.flickMin));
+      if (go && !_armed) haptic();
+      widget.onEnd(go ? (dx < 0 ? 1 : -1) : 0);
     }
-    setState(() { _p0 = null; _axis = null; _dx = 0; _armed = false; });
+    setState(() { _p0 = null; _axis = null; _armed = false; });
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c, w = MediaQuery.sizeOf(context).width;
-    final p = (_dx / (w * T.dayPagePart)).clamp(0.0, 1.0);
+    final w = MediaQuery.sizeOf(context).width;
     return Listener(
       onPointerDown: (e) {
-        if (!widget.enabled || DateTime.now().difference(_lastScroll).inMilliseconds < 150) return; // палец остановил прокрутку — не свайп
+        if (!widget.enabled || widget.busy() || DateTime.now().difference(_lastScroll).inMilliseconds < 150) return; // палец остановил прокрутку — не свайп
         _p0 = e.position; _axis = null; _t0 = DateTime.now();
       },
       onPointerMove: (e) {
@@ -286,40 +335,82 @@ class _DaySwipeState extends State<_DaySwipe> {
         final dx = e.position.dx - _p0!.dx, dy = e.position.dy - _p0!.dy;
         if (_axis == null) {
           if (Offset(dx, dy).distance < T.swipeStart) return;
-          _axis = dx > 0 && dx.abs() > dy.abs() * T.swipeRatio ? 'x' : 'y';
+          setState(() => _axis = dx.abs() > dy.abs() * T.swipeRatio ? 'x' : 'y');
           if (_axis == 'y') return;
-          _p0 = _p0! + const Offset(T.swipeStart, 0);
+          _p0 = _p0! + Offset(dx.sign * T.swipeStart, 0); // без рывка на старте
         }
-        final d = (e.position.dx - _p0!.dx).clamp(0.0, w);
-        final armed = d >= w * T.dayPagePart;
-        if (armed != _armed && armed) haptic();
-        setState(() { _dx = d; _armed = armed; });
+        final d = (e.position.dx - _p0!.dx).clamp(-w, w);
+        widget.off.value = d;
+        final armed = d.abs() >= w * T.dayPagePart;
+        if (armed != _armed) { if (armed) haptic(); setState(() => _armed = armed); }
       },
       onPointerUp: (_) => _end(false),
       onPointerCancel: (_) => _end(true),
       child: NotificationListener<ScrollUpdateNotification>(
         onNotification: (_) { _lastScroll = DateTime.now(); return false; },
-        child: Stack(children: [
-          Transform.translate(offset: Offset(_dx * .6, 0), child: Opacity(opacity: 1 - (_dx / 700).clamp(0, .3), child: widget.child)),
-          if (_axis == 'x')
-            Positioned(
-              left: 12, top: MediaQuery.sizeOf(context).height * .45,
-              child: Opacity(
-                opacity: (p * 1.5).clamp(0, 1),
-                child: Transform.translate(
-                  offset: Offset(-(1 - p) * 24, 0),
-                  child: Container(
-                    height: 40, padding: const EdgeInsets.symmetric(horizontal: 14), alignment: Alignment.center,
-                    decoration: BoxDecoration(color: _armed ? c.blue : c.card, borderRadius: BorderRadius.circular(20),
-                        boxShadow: const [BoxShadow(color: Color(0x2E0B1B3A), blurRadius: 14, offset: Offset(0, 4))]),
-                    child: Text(widget.label(), style: Fonts.sans(14, w: 600, color: _armed ? const Color(0xFFFFFFFF) : c.ink2)),
-                  ),
-                ),
-              ),
-            ),
-        ]),
+        child: widget.child,
       ),
     );
+  }
+}
+
+/// Полоса дней недели: подсветка выбранного дня переезжает к новому дню (с лёгкой пружиной), а не перескакивает.
+class _DayStrip extends StatelessWidget {
+  const _DayStrip({required this.mon, required this.day, required this.today, required this.dots, required this.onPick});
+  final String mon, day, today;
+  final List<int> Function(String) dots;
+  final ValueChanged<String> onPick;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, idx = weekdayIdx(day).clamp(0, 5);
+    final motion = !MediaQuery.of(context).disableAnimations;
+    return LayoutBuilder(builder: (context, box) {
+      final cell = box.maxWidth / 6;
+      return SizedBox(
+        height: 66,
+        child: Stack(children: [
+          for (var i = 0; i < 6; i++)
+            Positioned(left: i * cell + 3, width: cell - 6, top: 0, bottom: 0,
+                child: DecoratedBox(decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(T.rSm), border: Border.all(color: c.line)))),
+          AnimatedPositioned(
+            duration: motion ? const Duration(milliseconds: 380) : Duration.zero,
+            curve: const Cubic(.3, 1.35, .5, 1),
+            left: idx * cell + 3, width: cell - 6, top: 0, bottom: 0,
+            child: DecoratedBox(decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(T.rSm))),
+          ),
+          Row(children: [
+            for (var i = 0; i < 6; i++) () {
+              final k = addDays(mon, i), sel = k == day, isT = k == today;
+              return Expanded(
+                child: Press(
+                  scale: .94,
+                  label: dayLabel(k),
+                  onTap: () => onPick(k),
+                  child: SizedBox(
+                    height: 66,
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 200),
+                        style: Fonts.sans(12, w: 500, color: sel ? c.paper.withValues(alpha: .75) : c.ink3),
+                        child: Text(ws[i]),
+                      ),
+                      const SizedBox(height: 3),
+                      AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 200),
+                        style: Fonts.sans(17, w: 600, color: sel ? c.paper : isT ? c.blue : c.ink),
+                        child: Text('${dayNum(k)}'),
+                      ),
+                      const SizedBox(height: 3),
+                      _Dots(dots(k), sel: sel, size: 5),
+                    ]),
+                  ),
+                ),
+              );
+            }(),
+          ]),
+        ]),
+      );
+    });
   }
 }
 
