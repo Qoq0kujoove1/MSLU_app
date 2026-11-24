@@ -1,10 +1,12 @@
 // Состояние приложения: вход, данные, опрос сервера, настройки устройства.
 // Один ChangeNotifier на всё приложение — команде проще, чем набор провайдеров (MVP).
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/perf.dart';
@@ -51,6 +53,18 @@ class AppState extends ChangeNotifier {
   Map<String, bool> settings = {};
   int _settingsGen = 0;
   List<Note> notes = [];
+  /// Веб-версия: номер этой сборки (build_flutter.ps1 передаёт его и в version.json). Сервер отдаёт другой —
+  /// вышла новая версия: показываем «Обновить». На телефоне обновления ставит магазин.
+  static const buildId = String.fromEnvironment('MSLU_BUILD');
+  bool updateReady = false;
+  Future<void> checkUpdate() async {
+    if (!kIsWeb || buildId.isEmpty || updateReady) return;
+    try {
+      final r = await http.get(Uri.base.resolve('version.json?t=${DateTime.now().millisecondsSinceEpoch}'));
+      final b = '${(jsonDecode(r.body) as Map)['build_number']}';
+      if (r.statusCode == 200 && b.isNotEmpty && b != buildId) { updateReady = true; notifyListeners(); }
+    } catch (_) {} // нет сети — проверим в следующий раз
+  }
   /// Своё фото профиля (JPEG с сервера); null — буква на цвете.
   Uint8List? avatar;
   int unread = 0;
@@ -82,7 +96,7 @@ class AppState extends ChangeNotifier {
     _prefs ??= await SharedPreferences.getInstance();
     await Perf.init(pref('fx'));
     bioKind = await bio.kind();
-    _life ??= AppLifecycleListener(onHide: () => _hiddenAt = DateTime.now(), onShow: _lockIfAway);
+    _life ??= AppLifecycleListener(onHide: () => _hiddenAt = DateTime.now(), onShow: () { _lockIfAway(); checkUpdate(); });
     var had = false;
     try { had = await api.restore(); } catch (_) {} // хранилище недоступно — просто экран входа, а не вечная заставка
     if (!had) { gate = Gate.login; notifyListeners(); return; }
@@ -115,6 +129,7 @@ class AppState extends ChangeNotifier {
   /// Включить вход по биометрии — только подтвердив её сейчас (чтобы не запереть себя).
   Future<void> setBio(bool on) async {
     if (on && !await bio.confirm('Включить вход ${bioName(bioKind)}')) return;
+    if (!on) bio.forget();
     await setPref('bio', on ? '1' : '');
     say(on ? 'Теперь вход ${bioName(bioKind)}' : 'Вход ${bioName(bioKind)} выключен');
   }
@@ -145,6 +160,7 @@ class AppState extends ChangeNotifier {
   Future<void> signOut({Gate to = Gate.login}) async {
     _timer?.cancel();
     await _prefs?.remove('mslu-bio'); // вышли — следующий вход паролем, биометрию включают заново
+    bio.forget();
     await api.logout();
     _reset();
     gate = to;
@@ -230,6 +246,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> _loadSlow() async {
+    unawaited(checkUpdate());
     final gen = _settingsGen;
     final res = await Future.wait(['/api/v1/exams', '/api/v1/grades/sessions', '/api/v1/homework', '/api/v1/documents', '/api/v1/settings/notifications'].map(api.get));
     exams = [for (final x in res[0]['items'] as List) Exam((x as Map).cast<String, dynamic>())];

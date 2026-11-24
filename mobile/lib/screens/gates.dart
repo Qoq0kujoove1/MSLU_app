@@ -1,6 +1,7 @@
 // Заставка, вход, загрузка и экраны ошибок (docs/app-spec.md, раздел 15).
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 
 import '../core/time.dart';
@@ -174,7 +175,8 @@ class _LockedState extends State<Locked> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _go());
+    // в браузере (iPhone через сайт) Face ID открывается только по нажатию — там ждём кнопку
+    if (!kIsWeb) WidgetsBinding.instance.addPostFrameCallback((_) => _go());
   }
 
   Future<void> _go() async {

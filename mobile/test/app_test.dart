@@ -25,6 +25,7 @@ class FakeServer {
   bool expireNext = false;
   final calls = <String>[];
   List<int>? photo;
+  final settings = <String, bool>{'schedule_changes': true, 'new_grades': true, 'homework_updates': true, 'announcements': false};
 
   Map<String, dynamic> l(String id, String s, String e, String subj, {String b = 'Остоженка 36', String r = '403'}) => {
         'id': id, 'starts_at': '2026-11-19T$s:00+03:00', 'ends_at': '2026-11-19T$e:00+03:00', 'subject': subj, 'kind': 'seminar',
@@ -72,7 +73,7 @@ class FakeServer {
             {'subject': 'Теория перевода', 'control': 'graded_credit', 'starts_at': null},
           ]},
         ]}),
-      '/api/v1/settings/notifications' => j({'schedule_changes': true, 'new_grades': true, 'homework_updates': true, 'announcements': false}),
+      '/api/v1/settings/notifications' => j(settings..addAll(q.method == 'POST' ? (jsonDecode(q.body) as Map).cast<String, bool>() : const {})),
       _ => j({'error': {'code': 'NOT_FOUND', 'message': 'нет'}}, 404),
     };
   }
@@ -395,6 +396,29 @@ void main() {
     expect(st.avatar, jpeg);
     expect(await t.runAsync(() => st.dropAvatar()), isNull);
     expect(st.avatar, isNull);
+    await done(t, st);
+  });
+
+  testWidgets('профиль: уведомления — отдельный экран, переключатель работает, свайп вправо закрывает', (t) async {
+    final (st, _) = await boot(t);
+    await signIn(t, st);
+    await t.tap(find.text('Профиль'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Замены и отмены'), findsNothing, reason: 'в профиле — только строка-ссылка');
+    expect(find.text('3 из 4'), findsOneWidget);
+    await t.tap(find.text('Уведомления').last);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Что присылать'), findsOneWidget);
+    await t.tap(find.text('Объявления'));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(st.settings['announcements'], isTrue);
+    final g = await t.startGesture(const Offset(40, 400));
+    for (var i = 0; i < 20; i++) { await g.moveBy(const Offset(10, 0)); await t.pump(const Duration(milliseconds: 30)); }
+    await g.up();
+    await t.pump(); await t.pump(const Duration(milliseconds: 400)); await t.pump();
+    expect(find.text('Что присылать'), findsNothing);
+    expect(find.text('все включены'), findsOneWidget);
     await done(t, st);
   });
 }
