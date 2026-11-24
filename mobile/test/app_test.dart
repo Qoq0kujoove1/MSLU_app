@@ -153,6 +153,26 @@ void main() {
     await done(t, st);
   });
 
+  testWidgets('карта корпусов: «Как найти» с фото, свайп вправо по ленте фото не закрывает карту', (t) async {
+    final (st, _) = await boot(t);
+    await signIn(t, st);
+    await t.tap(find.text('Стилистика'));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.text('Показать на карте'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Карта корпусов'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Вход в Остоженку 38с1'), 300, scrollable: find.byType(Scrollable).last);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Как найти', findRichText: true), findsOneWidget);
+    expect(find.byType(Image), findsWidgets);
+    final g = await t.startGesture(t.getCenter(find.text('Вход в Остоженку 38с1')));
+    for (var i = 0; i < 20; i++) { await g.moveBy(const Offset(12, 0)); await t.pump(const Duration(milliseconds: 20)); }
+    await g.up();
+    await t.pump(); await t.pump(const Duration(milliseconds: 500)); await t.pump();
+    expect(find.text('Карта корпусов'), findsOneWidget, reason: 'лента фото листается, панель остаётся');
+    await done(t, st);
+  });
+
   test('истёкший access-токен: одно продление на все ждущие запросы', () async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
