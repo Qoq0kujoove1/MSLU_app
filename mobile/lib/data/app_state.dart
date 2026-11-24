@@ -1,6 +1,7 @@
 // Состояние приложения: вход, данные, опрос сервера, настройки устройства.
 // Один ChangeNotifier на всё приложение — команде проще, чем набор провайдеров (MVP).
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter/foundation.dart';
@@ -43,11 +44,15 @@ class AppState extends ChangeNotifier {
   String _range = '';
   List<Exam> exams = [];
   List<Session> sessions = [];
+  /// Будущие сессии по учебному плану: текущий и следующий семестр.
+  List<PlanSession> plan = [];
   List<Homework> homework = [];
   List<DocRequest> docs = [];
   Map<String, bool> settings = {};
   int _settingsGen = 0;
   List<Note> notes = [];
+  /// Своё фото профиля (JPEG с сервера); null — буква на цвете.
+  Uint8List? avatar;
   int unread = 0;
   String? _lastNote;
   bool _firstNotes = true;
@@ -147,7 +152,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _reset() {
-    me = null; lessons = []; byDay = {}; sync = null; _version = null; _range = ''; exams = []; sessions = [];
+    me = null; avatar = null; lessons = []; byDay = {}; sync = null; _version = null; _range = ''; exams = []; sessions = []; plan = [];
     homework = []; docs = []; settings = {}; notes = []; unread = 0; _lastNote = null; _firstNotes = true; lastOk = null; netDown = false;
   }
 
@@ -171,7 +176,11 @@ class AppState extends ChangeNotifier {
     _busy = true;
     var changed = false;
     try {
-      if (me == null) { me = Me(await api.get('/api/v1/me')); changed = true; }
+      if (me == null) {
+        me = Me(await api.get('/api/v1/me'));
+        try { avatar = await api.avatar(); } catch (_) {} // нет фото или сбой — останется буква
+        changed = true;
+      }
       final (from, to) = wantRange();
       final range = '$from|$to';
       var url = '/api/v1/schedule?from=$from&to=$to';
@@ -228,6 +237,12 @@ class AppState extends ChangeNotifier {
     homework = [for (final x in res[2]['items'] as List) Homework((x as Map).cast<String, dynamic>())];
     docs = [for (final x in res[3]['items'] as List) DocRequest((x as Map).cast<String, dynamic>())];
     if (gen == _settingsGen) settings = res[4].map((k, v) => MapEntry(k, v == true)); // пока переключали — ответ устарел
+    try {
+      final p = await api.get('/api/v1/grades/plan');
+      plan = [for (final x in p['sessions'] as List) PlanSession((x as Map).cast<String, dynamic>())];
+    } on ApiError catch (e) {
+      if (e.status != 404) rethrow; // сервер без учебного плана — раздел покажет ближайшие экзамены
+    }
     return true;
   }
 
@@ -329,6 +344,30 @@ class AppState extends ChangeNotifier {
       return null;
     } on ApiError catch (e) {
       return e.network ? 'Нет сети. Заявку можно отправить, когда появится интернет.' : e.message;
+    }
+  }
+
+  // ===== фото профиля =====
+  Future<String?> setAvatar(Uint8List bytes) async {
+    try {
+      await api.putAvatar(bytes);
+      avatar = await api.avatar() ?? bytes; // сервер хранит уже обрезанный квадрат 256×256
+      notifyListeners();
+      return null;
+    } on ApiError catch (e) {
+      if (e.network) return 'Нет сети: фото не загрузилось';
+      return e.message;
+    }
+  }
+
+  Future<String?> dropAvatar() async {
+    try {
+      await api.dropAvatar();
+      avatar = null;
+      notifyListeners();
+      return null;
+    } on ApiError catch (e) {
+      return e.network ? 'Нет сети: попробуйте позже' : e.message;
     }
   }
 
