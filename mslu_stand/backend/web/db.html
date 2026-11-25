@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MSLU App — база стенда</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F4FD8'/%3E%3Cpath d='M18 44V22l14 14 14-14v22' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='50' cy='16' r='5' fill='%23FFB938'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Токены те же, что в index.html (взяты из design/index.html). */
+:root{
+  --ink:#0B1B3A;--ink-2:#4A5878;--ink-3:#7A86A3;--paper:#F3F6FB;--card:#FFFFFF;--line:#E1E7F2;
+  --blue:#1F4FD8;--blue-soft:#E6EDFF;--now:#FFB938;
+  --ok:#14804F;--ok-soft:#E1F5EA;--warn:#A66100;--warn-soft:#FFF1D6;--bad:#C2312D;--bad-soft:#FFE4E2;
+  --r-lg:22px;--r-md:14px;--r-sm:10px;
+  --serif:"Source Serif 4",Georgia,serif;--sans:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--sans);background:#DDE4F2;color:var(--ink);min-height:100vh}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:8px}
+
+.wrap{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;max-width:1500px;margin:0 auto;padding:22px 24px}
+.eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);display:flex;gap:8px;align-items:center}
+.eyebrow a{color:var(--blue);text-decoration:none;letter-spacing:0;text-transform:none;font-size:13px}
+h1{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0 6px}
+.lead{color:var(--ink-2);font-size:14px;line-height:1.5}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px}
+.side .panel{margin-top:14px;padding:8px}
+.grp-h{font-size:12px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;padding:10px 8px 4px;display:flex;gap:6px;align-items:center}
+.grp-h i{font-style:normal;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:1px 8px;letter-spacing:0;text-transform:none}
+.tbl{display:flex;justify-content:space-between;gap:8px;width:100%;padding:6px 8px;border-radius:9px;font-size:13.5px;text-align:left}
+.tbl:hover{background:var(--paper)}
+.tbl[aria-current="true"]{background:var(--blue-soft);color:var(--blue);font-weight:600}
+.tbl .n{font-variant-numeric:tabular-nums;color:var(--ink-3);font-size:12.5px;transition:color .3s}
+.tbl .n.bump{color:var(--blue);font-weight:700}
+.tbl .n.zero{opacity:.5}
+
+.tabs{display:inline-grid;grid-auto-flow:column;background:var(--line);padding:3px;border-radius:12px;gap:3px}
+.tabs button{padding:7px 14px;border-radius:9px;font-size:13.5px;font-weight:500;color:var(--ink-2)}
+.tabs button[aria-pressed="true"]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(11,27,58,.12)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.title{font-family:var(--serif);font-size:24px;font-weight:700}
+.title small{font-family:var(--sans);font-size:13px;color:var(--ink-3);font-weight:500;margin-left:8px}
+.note{background:var(--warn-soft);color:var(--warn);border-radius:var(--r-sm);padding:9px 12px;font-size:13.5px;line-height:1.45;margin-bottom:12px}
+.inp{border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--card);font-size:13.5px;min-height:36px}
+.btn{border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600;background:var(--card);min-height:34px;display:inline-flex;gap:6px;align-items:center}
+.btn:hover{border-color:var(--blue);color:var(--blue)}
+.btn:disabled{opacity:.45;cursor:default;border-color:var(--line);color:inherit}
+.btn.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.primary:hover{opacity:.9;color:var(--paper)}
+.btn.bad{color:var(--bad)}.btn.bad:hover{border-color:var(--bad)}
+.btn.bad.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--ink-3);font-size:13px}
+
+.grid{overflow:auto;max-height:calc(100vh - 250px);border:1px solid var(--line);border-radius:var(--r-md)}
+table{border-collapse:collapse;font-size:13px;width:max-content;min-width:100%}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+th{position:sticky;top:0;background:var(--paper);font-weight:600;z-index:1}
+th button{font-weight:600;display:flex;gap:4px;align-items:baseline}
+th small{display:block;font-weight:400;color:var(--ink-3);font-size:11.5px;font-family:var(--mono)}
+th.pk{color:var(--blue)}
+td{max-width:320px;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+td.null{color:var(--ink-3);font-style:italic}
+td.json{font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+tbody tr:hover{background:var(--blue-soft);cursor:pointer}
+tbody tr.flash{animation:flash 1.4s ease-out}
+@keyframes flash{0%{background:#FFE9B8}100%{background:transparent}}
+.err{background:var(--bad-soft);color:var(--bad);border-radius:var(--r-sm);padding:9px 12px;font-size:13.5px;margin-bottom:12px;display:none}
+.err.on{display:block}
+.ok-msg{background:var(--ok-soft);color:var(--ok);border-radius:var(--r-sm);padding:9px 12px;font-size:13.5px;margin-bottom:12px;display:none}
+.ok-msg.on{display:block}
+
+textarea.sql{width:100%;min-height:140px;font-family:var(--mono);font-size:13px;line-height:1.5;border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;resize:vertical;background:var(--paper)}
+.ex{font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
+.ex:hover{border-color:var(--blue);color:var(--blue)}
+
+/* Правка строки */
+.scrim{position:fixed;inset:0;background:rgba(5,12,30,.4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:8}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--paper);z-index:9;transform:translateX(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column}
+.open .scrim{opacity:1;pointer-events:auto}.open .drawer{transform:none}
+.drawer header{padding:18px 20px 10px;display:flex;justify-content:space-between;align-items:start;gap:10px}
+.drawer h2{font-family:var(--serif);font-size:22px}
+.drawer .body{flex:1;overflow:auto;padding:0 20px 16px}
+.drawer footer{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:space-between;background:var(--card)}
+.fld{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;margin-bottom:8px}
+.fld.dirty{border-color:var(--blue)}
+.fld label{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;margin-bottom:6px}
+.fld label small{font-weight:400;color:var(--ink-3);font-family:var(--mono);font-size:11.5px}
+.fld .v{width:100%;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;background:var(--paper)}
+.fld textarea.v{font-family:var(--mono);min-height:70px;resize:vertical}
+.fld .nl{font-size:12.5px;color:var(--ink-2);display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:400}
+.fld.ro .v{color:var(--ink-3)}
+
+@media (max-width:860px){
+  .wrap{grid-template-columns:minmax(0,1fr);padding:16px}
+  .side .panel{max-height:220px;overflow:auto}
+  .grid{max-height:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside class="side">
+    <div class="eyebrow"><a href="/">← стенд</a></div>
+    <h1>База данных</h1>
+    <p class="lead">Что лежит в PostgreSQL стенда. Числа обновляются сами: видно, как Sync worker пишет в базу.</p>
+    <nav class="panel" id="tables" aria-label="Таблицы"></nav>
+  </aside>
+
+  <main>
+    <div class="bar">
+      <div class="tabs" role="group" aria-label="Режим">
+        <button data-tab="table" aria-pressed="true">Таблица</button><button data-tab="sql" aria-pressed="false">SQL</button>
+      </div>
+      <span class="muted" id="updated"></span>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <div class="ok-msg" id="okMsg" role="status"></div>
+
+    <section class="panel" id="tableView">
+      <div class="bar">
+        <div class="title" id="tTitle">—</div>
+        <div class="row">
+          <input class="inp" id="search" type="search" placeholder="Поиск по всем колонкам" aria-label="Поиск">
+          <button class="btn" id="prev" aria-label="Предыдущая страница">←</button>
+          <span class="muted" id="pageInfo"></span>
+          <button class="btn" id="next" aria-label="Следующая страница">→</button>
+        </div>
+      </div>
+      <div class="note" id="tNote" hidden></div>
+      <div class="grid" id="grid"></div>
+      <p class="muted" style="margin-top:8px">Нажмите на строку, чтобы изменить или удалить её. Заголовок колонки — сортировка.</p>
+    </section>
+
+    <section class="panel" id="sqlView" hidden>
+      <div class="row" id="examples" style="margin-bottom:10px"></div>
+      <textarea class="sql" id="sql" spellcheck="false" aria-label="SQL-запрос">SELECT * FROM schedule_changes ORDER BY detected_at DESC</textarea>
+      <div class="bar" style="margin:10px 0 12px">
+        <span class="muted">Только чтение: SELECT или WITH, одна команда, до 200 строк, таймаут 3 с. Ctrl+Enter — выполнить.</span>
+        <button class="btn primary" id="run">Выполнить</button>
+      </div>
+      <div class="grid" id="sqlGrid"></div>
+    </section>
+  </main>
+</div>
+
+<div id="edit">
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" aria-label="Правка строки">
+    <header><div><div class="eyebrow" id="eTable"></div><h2>Строка</h2></div><button class="btn" id="eClose">Закрыть</button></header>
+    <div class="body"><div class="err" id="eErr" role="alert"></div><div id="eFields"></div></div>
+    <footer><button class="btn bad" id="eDel">Удалить</button><button class="btn primary" id="eSave" disabled>Сохранить</button></footer>
+  </aside>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SCHEMA={public:['Наша БД',''],mslu_fake:['База МГЛУ','имитация']};
+const PAGE=50;
+const S={tables:[],counts:{},cur:null,data:null,offset:0,sort:null,desc:false,q:'',tab:'table',editing:null,delArmed:false};
+
+async function api(path,body){
+  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  const j=await r.json();
+  if(!r.ok)throw new Error(j.error?.message||r.status);
+  return j;
+}
+function showErr(el,msg){el.textContent=msg||'';el.classList.toggle('on',!!msg)}
+let okTimer;
+function showOk(msg){const e=$('#okMsg');e.textContent=msg;e.classList.add('on');clearTimeout(okTimer);okTimer=setTimeout(()=>e.classList.remove('on'),3000)}
+
+/* Значение ячейки: даты короче, JSON одной строкой, NULL отдельно */
+const ISO=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
+function cell(v){
+  if(v===null||v===undefined)return '<td class="null">NULL</td>';
+  if(typeof v==='object'){const s=JSON.stringify(v);return `<td class="json" title="${esc(s)}">${esc(s)}</td>`}
+  if(typeof v==='string'&&ISO.test(v))return `<td title="${esc(v)}">${esc(v.slice(0,19).replace('T',' '))}</td>`;
+  return `<td title="${esc(v)}">${esc(v)}</td>`;
+}
+function gridHtml(cols,rows,opt={}){
+  if(!cols.length)return '<p class="muted" style="padding:14px">Строк нет.</p>';
+  const th=cols.map(c=>{
+    const name=typeof c==='string'?c:c.name,type=typeof c==='string'?'':c.type,pk=opt.pk?.includes(name);
+    const arrow=S.sort===name?(S.desc?' ↓':' ↑'):'';
+    return `<th class="${pk?'pk':''}">${opt.sortable?`<button data-sort="${esc(name)}">${esc(name)}${arrow}</button>`:esc(name)}${type?`<small>${esc(type)}${pk?' · ключ':''}</small>`:''}</th>`}).join('');
+  const names=cols.map(c=>typeof c==='string'?c:c.name);
+  const tb=rows.map((r,i)=>`<tr data-i="${i}"${opt.flash?.has(i)?' class="flash"':''}>${names.map(n=>cell(r[n])).join('')}</tr>`).join('');
+  return `<table><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table>`;
+}
+
+/* ===== Список таблиц ===== */
+async function loadTables(){
+  const r=await api('/stand/db/tables');
+  const prev=S.counts;S.tables=r.tables;S.counts=Object.fromEntries(r.tables.map(t=>[t.full_name,t.rows]));
+  if(!$('#examples').children.length)
+    $('#examples').innerHTML=r.examples.map((e,i)=>`<button class="ex" data-ex="${i}">${esc(e.title)}</button>`).join(''),S.examples=r.examples;
+  let h='';
+  for(const sch of ['public','mslu_fake']){
+    const [title,tag]=SCHEMA[sch];
+    h+=`<div class="grp-h">${title}${tag?`<i>${tag}</i>`:''}</div>`;
+    h+=r.tables.filter(t=>t.schema===sch).map(t=>{
+      const bump=prev[t.full_name]!=null&&prev[t.full_name]!==t.rows;
+      return `<button class="tbl" data-t="${esc(t.full_name)}" aria-current="${t.full_name===S.cur}"><span>${esc(t.name)}</span><span class="n${bump?' bump':''}${t.rows?'':' zero'}">${t.rows}</span></button>`}).join('');
+  }
+  $('#tables').innerHTML=h;
+  $('#updated').textContent='обновлено '+new Date().toLocaleTimeString('ru-RU');
+  return Object.keys(prev).length&&prev[S.cur]!==S.counts[S.cur];
+}
+$('#tables').addEventListener('click',e=>{
+  const b=e.target.closest('[data-t]');if(!b)return;
+  S.cur=b.dataset.t;S.offset=0;S.sort=null;S.desc=false;S.q='';$('#search').value='';
+  try{localStorage.setItem('mslu-db-table',S.cur)}catch(_){}
+  setTab('table');loadTables();loadTable();
+});
+
+/* ===== Таблица ===== */
+let lastRows=[];
+async function loadTable(quiet){
+  if(!S.cur)return;
+  const p=new URLSearchParams({name:S.cur,limit:PAGE,offset:S.offset});
+  if(S.sort){p.set('sort',S.sort);if(S.desc)p.set('desc','1')}
+  if(S.q)p.set('q',S.q);
+  try{
+    const r=await api('/stand/db/table?'+p);S.data=r;showErr($('#err'),'');
+    const keys=r.rows.map(x=>JSON.stringify(x));
+    const flash=new Set(quiet?keys.map((k,i)=>lastRows.includes(k)?-1:i).filter(i=>i>=0):[]);
+    lastRows=keys;
+    const t=r.table;
+    $('#tTitle').innerHTML=`${esc(t.name)}<small>${esc(t.schema)} · ${r.total} ${plural(r.total,'строка','строки','строк')}</small>`;
+    $('#tNote').hidden=!t.note;$('#tNote').textContent=t.note||'';
+    $('#grid').innerHTML=gridHtml(t.columns,r.rows,{pk:t.pk,sortable:true,flash});
+    $('#pageInfo').textContent=r.total?`${r.offset+1}–${r.offset+r.rows.length} из ${r.total}`:'0';
+    $('#prev').disabled=r.offset===0;$('#next').disabled=r.offset+r.rows.length>=r.total;
+  }catch(e){showErr($('#err'),e.message)}
+}
+const plural=(n,a,b,c)=>{const m=n%100,k=n%10;return m>10&&m<20?c:k===1?a:k>=2&&k<=4?b:c};
+$('#grid').addEventListener('click',e=>{
+  const s=e.target.closest('[data-sort]');
+  if(s){if(S.sort===s.dataset.sort)S.desc=!S.desc;else{S.sort=s.dataset.sort;S.desc=false}S.offset=0;return loadTable()}
+  const tr=e.target.closest('tr[data-i]');if(tr)openEdit(S.data.rows[+tr.dataset.i]);
+});
+$('#prev').onclick=()=>{S.offset=Math.max(0,S.offset-PAGE);loadTable()};
+$('#next').onclick=()=>{S.offset+=PAGE;loadTable()};
+let searchTimer;
+$('#search').addEventListener('input',e=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{S.q=e.target.value.trim();S.offset=0;loadTable()},300)});
+
+/* ===== Правка строки ===== */
+const isJson=t=>t==='json'||t==='jsonb';
+function toText(v,type){
+  if(v===null||v===undefined)return '';
+  if(typeof v==='object')return JSON.stringify(v,null,isJson(type)?2:0);
+  return String(v);
+}
+function openEdit(row){
+  const t=S.data.table;S.editing={row,table:t};S.delArmed=false;
+  $('#eTable').textContent=t.full_name;showErr($('#eErr'),'');
+  $('#eDel').textContent='Удалить';$('#eDel').classList.remove('armed');
+  $('#eDel').disabled=!t.pk.length;$('#eSave').disabled=true;
+  $('#eFields').innerHTML=(t.pk.length?'':'<div class="note">У таблицы нет первичного ключа: строку нельзя изменить.</div>')+
+    t.columns.map(c=>{
+      const v=row[c.name],ro=!t.pk.length||t.pk.includes(c.name),txt=toText(v,c.type);
+      const big=isJson(c.type)||c.type.endsWith('[]')||txt.length>60;
+      const input=c.type==='boolean'&&!ro
+        ?`<select class="v" data-c="${esc(c.name)}"><option value="true"${v===true?' selected':''}>true</option><option value="false"${v===false?' selected':''}>false</option></select>`
+        :big?`<textarea class="v" data-c="${esc(c.name)}"${ro?' readonly':''}>${esc(txt)}</textarea>`
+        :`<input class="v" data-c="${esc(c.name)}" value="${esc(txt)}"${ro?' readonly':''}>`;
+      return `<div class="fld${ro?' ro':''}" data-f="${esc(c.name)}"><label>${esc(c.name)}<small>${esc(c.type)}${t.pk.includes(c.name)?' · ключ':''}</small></label>${input}
+        ${c.nullable&&!ro?`<span class="nl"><input type="checkbox" data-null="${esc(c.name)}"${v===null?' checked':''}> NULL</span>`:''}</div>`}).join('');
+  $('#edit').classList.add('open');
+}
+function collect(){
+  const {row,table}=S.editing,set={};
+  for(const c of table.columns){
+    const el=document.querySelector(`[data-c="${CSS.escape(c.name)}"]`);if(!el||el.readOnly)continue;
+    const nul=document.querySelector(`[data-null="${CSS.escape(c.name)}"]`)?.checked;
+    let v=nul?null:el.value;
+    if(v!==null&&c.type.endsWith('[]')){try{v=JSON.parse(v)}catch(_){}}   // массив редактируется как JSON-список
+    const was=row[c.name];
+    const same=v===null?was===null:was!==null&&toText(was,c.type)===(typeof v==='object'?toText(v,c.type):v);
+    document.querySelector(`[data-f="${CSS.escape(c.name)}"]`).classList.toggle('dirty',!same);
+    if(!same)set[c.name]=v;
+  }
+  return set;
+}
+$('#eFields').addEventListener('input',()=>{$('#eSave').disabled=!Object.keys(collect()).length});
+$('#eFields').addEventListener('change',()=>{$('#eSave').disabled=!Object.keys(collect()).length});
+const pkOf=()=>Object.fromEntries(S.editing.table.pk.map(k=>[k,S.editing.row[k]]));
+function closeEdit(){$('#edit').classList.remove('open');S.editing=null}
+$('#eClose').onclick=closeEdit;$('#scrim').onclick=closeEdit;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&S.editing)closeEdit()});
+$('#eSave').onclick=async()=>{
+  try{await api('/stand/db/row',{table:S.editing.table.full_name,pk:pkOf(),set:collect()});
+    closeEdit();showOk('Строка сохранена');await loadTables();loadTable()}
+  catch(e){showErr($('#eErr'),e.message)}
+};
+$('#eDel').onclick=async()=>{
+  const b=$('#eDel');
+  if(!S.delArmed){S.delArmed=true;b.textContent='Нажмите ещё раз, чтобы удалить';b.classList.add('armed');return}
+  try{await api('/stand/db/row/delete',{table:S.editing.table.full_name,pk:pkOf()});
+    closeEdit();showOk('Строка удалена');await loadTables();loadTable()}
+  catch(e){showErr($('#eErr'),e.message);S.delArmed=false;b.textContent='Удалить';b.classList.remove('armed')}
+};
+
+/* ===== SQL ===== */
+async function runSql(){
+  try{
+    const r=await api('/stand/db/sql',{sql:$('#sql').value});showErr($('#err'),'');
+    $('#sqlGrid').innerHTML=gridHtml(r.columns,r.rows)+(r.truncated?'<p class="muted" style="padding:8px 10px">Показаны первые 200 строк.</p>':'');
+  }catch(e){showErr($('#err'),e.message)}
+}
+$('#run').onclick=runSql;
+$('#sql').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();runSql()}});
+$('#examples').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(b){$('#sql').value=S.examples[+b.dataset.ex].sql;runSql()}});
+
+function setTab(tab){
+  S.tab=tab;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
+  $('#tableView').hidden=tab!=='table';$('#sqlView').hidden=tab!=='sql';showErr($('#err'),'');
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+
+/* Раз в 3 секунды: числа строк и, если таблица изменилась, её страница (пока ничего не правим). */
+async function refresh(){
+  if(S.editing||document.hidden)return;
+  try{const changed=await loadTables();if(changed&&S.tab==='table')loadTable(true)}catch(e){showErr($('#err'),'Сервер стенда не отвечает')}
+}
+(async()=>{
+  try{await loadTables()}catch(e){return showErr($('#err'),'Сервер стенда не отвечает')}
+  let saved=null;try{saved=localStorage.getItem('mslu-db-table')}catch(_){}
+  S.cur=S.tables.some(t=>t.full_name===saved)?saved:'mslu_fake.schedule_templates';
+  await loadTables();loadTable();
+  setInterval(refresh,3000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "mslu-stand-frontend-tests",
+  "private": true,
+  "type": "module",
+  "description": "Проверка телефона стенда (/phone) в настоящем Chrome. Запуск: см. README.md рядом.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1"
+  },
+  "devDependencies": {
+    "puppeteer-core": "23.11.1"
+  }
+}

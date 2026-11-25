@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MSLU App — живой стенд</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F4FD8'/%3E%3Cpath d='M18 44V22l14 14 14-14v22' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='50' cy='16' r='5' fill='%23FFB938'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+/* Токены взяты из design/index.html (блок :root), чтобы стенд и прототип выглядели одинаково. */
+:root{
+  --ink:#0B1B3A;--ink-2:#4A5878;--ink-3:#7A86A3;--paper:#F3F6FB;--card:#FFFFFF;--line:#E1E7F2;
+  --blue:#1F4FD8;--blue-ink:#0F2A8F;--blue-soft:#E6EDFF;--now:#FFB938;--now-ink:#4A3000;
+  --ok:#14804F;--ok-soft:#E1F5EA;--warn:#A66100;--warn-soft:#FFF1D6;--bad:#C2312D;--bad-soft:#FFE4E2;
+  --r-lg:22px;--r-md:14px;--r-sm:10px;
+  --serif:"Source Serif 4",Georgia,serif;--sans:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:var(--sans);background:#DDE4F2;color:var(--ink);overflow:hidden}
+button,select{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:8px}
+svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ===== Стенд: три колонки ===== */
+.stage{display:grid;grid-template-columns:minmax(300px,400px) auto minmax(300px,400px);gap:36px;justify-content:center;align-items:center;height:100dvh;padding:0 28px}
+.col{max-height:100dvh;overflow:auto;padding:24px 2px;scrollbar-width:none}
+.col::-webkit-scrollbar{display:none}
+.eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);display:flex;gap:8px;align-items:center}
+.eyebrow i{font-style:normal;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:2px 9px;letter-spacing:0;text-transform:none;font-size:12px}
+.col h1{font-family:var(--serif);font-size:32px;line-height:1.1;letter-spacing:-.01em;margin:8px 0 8px}
+.col p.lead{color:var(--ink-2);font-size:14.5px;line-height:1.5}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px;margin-top:14px}
+.panel h2{font-size:14px;font-weight:600;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.panel h2 small{font-weight:500;color:var(--ink-3);font-size:12.5px;font-variant-numeric:tabular-nums}
+.hint{font-size:12.5px;color:var(--ink-3);line-height:1.45;margin-top:8px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--line);padding:3px;border-radius:12px;gap:3px}
+.seg button{padding:8px 6px;border-radius:9px;font-size:13.5px;font-weight:500;color:var(--ink-2)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(11,27,58,.12)}
+.seg button[data-v="down"][aria-pressed="true"],.seg button[data-v="empty"][aria-pressed="true"]{background:var(--bad);color:#fff}
+.row{display:flex;gap:8px;align-items:center}
+.sel{border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--card);font-size:13.5px;font-weight:500;min-height:36px}
+.src{border-top:1px solid var(--line);padding:11px 0 10px}
+.src:first-of-type{border-top:0;padding-top:2px}
+.src .h{display:flex;gap:10px;align-items:baseline}
+.src .tm{font-weight:600;font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.src .nm{font-weight:600;font-size:14px;line-height:1.3}
+.src .pl{font-size:13px;color:var(--ink-2);margin:2px 0 8px}
+.src.off .nm{text-decoration:line-through;color:var(--ink-3)}
+.src .acts{display:flex;flex-wrap:wrap;gap:6px}
+.btn{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:600;background:var(--card);min-height:34px;display:inline-flex;gap:6px;align-items:center;text-decoration:none}
+.btn:hover{border-color:var(--blue);color:var(--blue)}
+.btn.bad:hover{border-color:var(--bad);color:var(--bad)}
+.btn svg{width:15px;height:15px}
+.btn.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.primary:hover{color:var(--paper);opacity:.9}
+.tag{font-size:11.5px;font-weight:600;color:var(--ink-2);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.empty-note{font-size:13.5px;color:var(--ink-3);line-height:1.45}
+
+/* ===== Правая колонка: конвейер ===== */
+.lag{display:flex;align-items:baseline;gap:12px}
+.lag b{font-family:var(--serif);font-size:54px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;color:var(--blue)}
+.lag span{font-size:14px;color:var(--ink-2);line-height:1.35}
+.steps{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:0}
+.steps li{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:start;padding:0 0 14px;position:relative;opacity:.42;transition:opacity .35s}
+.steps li::before{content:"";position:absolute;left:16px;top:30px;bottom:0;width:2px;background:var(--line)}
+.steps li:last-child{padding-bottom:0}.steps li:last-child::before{display:none}
+.steps .n{width:34px;height:30px;border-radius:10px;background:var(--paper);border:1px solid var(--line);display:grid;place-items:center;font-size:12.5px;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums;transition:background .35s,color .35s,border-color .35s}
+.steps .t{font-size:14px;font-weight:600;line-height:1.3;padding-top:5px}
+.steps .t small{display:block;font-weight:400;color:var(--ink-2);font-size:12.5px;margin-top:2px;line-height:1.4}
+.steps .d{font-size:13px;font-weight:600;color:var(--ink-3);padding-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.steps li.on{opacity:1}
+.steps li.on .n{background:var(--blue);border-color:var(--blue);color:#fff}
+.steps li.on .d{color:var(--blue)}
+.grp{display:grid;grid-template-columns:1fr auto auto;gap:6px 12px;align-items:center;font-size:13.5px}
+.grp b{font-weight:600}
+.grp .v{color:var(--ink-3);font-variant-numeric:tabular-nums;font-size:12.5px}
+.st{display:inline-flex;gap:5px;align-items:center;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px}
+.st svg{width:13px;height:13px;stroke-width:2.4}
+.st.ok{background:var(--ok-soft);color:var(--ok)}.st.stale{background:var(--warn-soft);color:var(--warn)}
+.st.failed{background:var(--bad-soft);color:var(--bad)}.st.never{background:var(--paper);color:var(--ink-2)}
+.log{display:grid;gap:8px;font-size:13px;line-height:1.4}
+.log div{display:grid;grid-template-columns:62px 1fr;gap:8px}
+.log time{color:var(--ink-3);font-variant-numeric:tabular-nums}
+.log b{font-weight:600}
+
+/* ===== Телефон: само приложение /phone (прототип на живых данных) в рамке ===== */
+.phonewrap{width:calc(390px*var(--s,1));height:calc(812px*var(--s,1));margin:0 10px}
+.phone{transform:scale(var(--s,1));transform-origin:top left;width:390px;height:812px;border-radius:44px;overflow:hidden;box-shadow:0 0 0 10px #0B1B3A,0 30px 60px -20px rgba(11,27,58,.45);background:var(--paper)}
+.phone iframe{width:100%;height:100%;border:0;display:block}
+@media (max-width:1180px){.stage{gap:20px;padding:0 14px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="stage">
+  <aside class="col" id="dispatcher" aria-label="Панель диспетчера">
+    <div class="eyebrow">База МГЛУ <i>имитация</i></div>
+    <h1>Диспетчерская</h1>
+    <p class="lead">Здесь вы меняете расписание «в вузе». Приложение эту панель не видит: об изменениях оно узнаёт только через синхронизацию.</p>
+    <section class="panel">
+      <h2><span>Расписание в источнике</span>
+        <span class="row"><select class="sel" id="grpSel" aria-label="Группа"></select></span></h2>
+      <div class="seg" id="daySeg" role="group" aria-label="День" style="margin-bottom:8px">
+        <button data-d="0" aria-pressed="true">Сегодня</button><button data-d="1" aria-pressed="false">Завтра</button><button data-d="7" aria-pressed="false">Через неделю</button>
+      </div>
+      <div class="seg" id="scopeSeg" role="group" aria-label="Что меняет замена аудитории" style="margin-bottom:8px">
+        <button data-s="date" aria-pressed="true">Только эта дата</button><button data-s="template" aria-pressed="false">С этой даты (шаблон)</button>
+      </div>
+      <p class="hint" id="dayInfo"></p>
+      <div id="srcList"></div>
+    </section>
+    <section class="panel">
+      <h2>Состояние источника</h2>
+      <div class="seg" id="modeSeg" role="group" aria-label="Состояние источника">
+        <button data-v="ok">Работает</button><button data-v="empty">Пустой ответ</button><button data-v="down">Недоступен</button>
+      </div>
+      <p class="hint" id="modeHint"></p>
+    </section>
+    <section class="panel">
+      <h2>Время на телефоне <small id="clockNow"></small></h2>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button class="btn" data-clock="real">Как сейчас</button>
+        <button class="btn" data-clock="lesson">Идёт пара</button>
+        <button class="btn" data-clock="gap">Окно</button>
+        <button class="btn" data-clock="morning">Утро</button>
+      </div>
+      <p class="hint">Сдвигает часы стенда, чтобы показать нужное состояние экрана в любое время встречи.</p>
+    </section>
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="resetBtn">Сбросить стенд</button>
+      <a class="btn" href="/db" target="_blank">База данных</a><a class="btn" href="/phone" target="_blank">Приложение отдельно</a></div>
+  </aside>
+
+  <div class="phonewrap"><div class="phone"><iframe src="/phone" title="Приложение студента" id="app"></iframe></div></div>
+
+  <aside class="col" id="inside" aria-label="Что происходит внутри">
+    <div class="eyebrow">Наш сервер</div>
+    <h1>Что происходит внутри</h1>
+    <p class="lead">Номера шагов те же, что на схеме архитектуры.</p>
+    <section class="panel">
+      <div class="lag"><b id="lagNum">—</b><span id="lagText">Измените пару слева: здесь появится время от правки в МГЛУ до уведомления на телефоне.</span></div>
+      <ol class="steps" id="steps"></ol>
+    </section>
+    <section class="panel"><h2>Синхронизация групп <small id="pollNote"></small></h2><div class="grp" id="groups"></div></section>
+    <section class="panel"><h2>Журнал изменений</h2><div class="log" id="log"></div></section>
+  </aside>
+</main>
+
+<script>
+// На узком экране стенд не помещается: сразу открываем приложение.
+if(innerWidth<760)location.replace('/phone'+location.search);
+
+const I={
+ cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',check:'<path d="M5 12l5 5 9-10"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',alert:'<path d="M12 3l10 18H2zM12 10v4M12 17h.01"/>',
+ off:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>',refresh:'<path d="M20 11a8 8 0 0 0-14-4M4 5v4h4M4 13a8 8 0 0 0 14 4M20 19v-4h-4"/>',
+ later:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+};
+const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TZ='Europe/Moscow';
+const fT=new Intl.DateTimeFormat('ru-RU',{timeZone:TZ,hour:'2-digit',minute:'2-digit'});
+const fTS=new Intl.DateTimeFormat('ru-RU',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const fK=new Intl.DateTimeFormat('sv-SE',{timeZone:TZ});
+const fD=new Intl.DateTimeFormat('ru-RU',{timeZone:TZ,weekday:'short',day:'numeric',month:'long'});
+const hm=t=>fT.format(new Date(t)), dayKey=t=>fK.format(new Date(t));
+const addDays=(key,n)=>{const d=new Date(key+'T12:00:00+03:00');d.setUTCDate(d.getUTCDate()+n);return fK.format(d)};
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+
+/* Студент на телефоне — тот, кто вошёл в приложении (общий localStorage с /phone). */
+const student=()=>{let u=null;try{u=localStorage.getItem('mslu-user')}catch(_){}return u&&u!=='-'?u:''};
+
+const S={lessons:[],ov:null,group:'ЛГ-О-231',dayShift:0,scope:'date',resetArmed:false,skew:0};
+const demoNow=()=>Date.now()+S.skew;
+
+async function api(path,body){
+  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  const j=await r.json();
+  if(!r.ok) throw new Error(j.error?.message||r.status);
+  return j;
+}
+
+/* ===== Опрос сервера: панель диспетчера и конвейер ===== */
+async function tick(){
+  try{
+    S.ov=await api(`/stand/overview?group=${encodeURIComponent(S.group)}&date=${addDays(dayKey(demoNow()),S.dayShift)}`);
+    S.skew=new Date(S.ov.clock.now).getTime()-Date.now();
+    const as=student();
+    // Расписание студента нужно кнопкам «Идёт пара» и «Окно».
+    const key=dayKey(demoNow());
+    const r=await api(`/api/v1/schedule?from=${key}&to=${addDays(key,14)}${as?'&as='+encodeURIComponent(as):''}`).catch(()=>null);
+    if(r&&r.lessons)S.lessons=r.lessons;
+  }catch(e){}
+  renderDispatcher();renderInside();
+}
+
+/* ===== Диспетчер ===== */
+let lastSrc='';
+const MODE_HINT={ok:'Источник отвечает. Sync worker читает его и сравнивает с нашей копией.',
+ empty:'Источник отдаёт пустой список, как при сбое. Мы такой ответ не применяем: расписание на телефоне остаётся прежним, уведомления не уходят.',
+ down:'Источник не отвечает. Приложение продолжает работать на нашей копии данных и честно показывает их возраст.'};
+const place=l=>l.building&&l.room?`${l.building}, ауд. ${l.room}`:(l.online_url?'дистанционно':'');
+function renderDispatcher(){
+  const o=S.ov;if(!o)return;
+  const sel=$('#grpSel');
+  if(!sel.options.length){sel.innerHTML=o.groups.map(g=>`<option>${esc(g.code)}</option>`).join('');sel.value=S.group}
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===o.mode));
+  $('#modeHint').textContent=MODE_HINT[o.mode];
+  $('#clockNow').textContent=cap(fD.format(new Date(o.clock.now)))+', '+hm(o.clock.now)+(Math.abs(o.clock.offset_seconds)>1?' · сдвинуто':'');
+  const rooms=o.rooms,d=o.day||{};
+  $('#dayInfo').textContent=[d.period?(d.parity==='odd'?'Нечётная неделя':'Чётная неделя'):'Вне учебного периода',
+    d.special,d.as_weekday?`занятия по расписанию: ${['','понедельника','вторника','среды','четверга','пятницы','субботы','воскресенья'][d.as_weekday]}`:'',
+    d.practice?`практика: ${d.practice}`:''].filter(Boolean).join(' · ');
+  const h=o.source_lessons.length?o.source_lessons.map(l=>{
+    const opts=rooms.filter(r=>!(r.building===l.building&&r.room===l.room))
+      .map(r=>`<option value="${esc(r.building)}|${esc(r.room)}|${r.floor}">${esc(r.building)}, ${esc(r.room)}</option>`).join('');
+    const key=`data-tpl="${esc(l.template_id||'')}" data-day="${esc(l.lesson_date)}"`;
+    return `<div class="src${l.is_cancelled?' off':''}"><div class="h"><span class="tm">${hm(l.starts_at)}–${hm(l.ends_at)}</span>
+      <span class="nm">${esc(l.subject_title)}</span>${l.subgroup?`<span class="tag">${esc(l.subgroup)}</span>`:''}${l.override_id?'<span class="tag">разово</span>':''}</div>
+      <div class="pl">${l.is_cancelled?'Отменена · ':''}${esc(place(l)||'место не указано')} · ${esc(l.teacher_name||'')}</div>
+      ${l.template_id?`<div class="acts"><select class="sel" ${key} data-room aria-label="Сменить аудиторию"><option value="">Сменить аудиторию…</option>${opts}</select>
+      <button class="btn" ${key} data-later>${ic('later')}Позже</button>
+      <button class="btn bad" ${key} data-cancel="${l.is_cancelled?0:1}">${ic(l.is_cancelled?'refresh':'off')}${l.is_cancelled?'Вернуть':'Отменить'}</button></div>`:''}</div>`}).join('')
+    :`<p class="empty-note">В этот день у группы занятий нет.</p>`;
+  if(h!==lastSrc&&!document.activeElement?.matches?.('#srcList select')){$('#srcList').innerHTML=h;lastSrc=h}
+}
+/* Как диспетчер вуза: разовое изменение на дату или правка шаблона с этой даты. */
+$('#srcList').addEventListener('change',e=>{
+  const s=e.target.closest('[data-room]');if(!s||!s.value)return;
+  const [building,room,floor]=s.value.split('|'),k={template_id:s.dataset.tpl};
+  if(S.scope==='template')act('/stand/template',{...k,from:s.dataset.day,building,room,floor:+floor});
+  else act('/stand/override',{...k,day:s.dataset.day,action:'room',building,room,floor:+floor});
+  s.blur();
+});
+$('#srcList').addEventListener('click',e=>{
+  const c=e.target.closest('[data-cancel]'),l=e.target.closest('[data-later]'),b=c||l;
+  if(b)act('/stand/override',{template_id:b.dataset.tpl,day:b.dataset.day,
+    action:l?'later':c.dataset.cancel==='1'?'cancel':'restore'});
+});
+$('#scopeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.scope=b.dataset.s;
+  document.querySelectorAll('#scopeSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)act('/stand/mode',{mode:b.dataset.v})});
+$('#grpSel').addEventListener('change',e=>{S.group=e.target.value;lastSrc='';tick()});
+$('#daySeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.dayShift=+b.dataset.d;
+  document.querySelectorAll('#daySeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));lastSrc='';tick()});
+document.querySelectorAll('[data-clock]').forEach(b=>b.onclick=()=>{
+  const kind=b.dataset.clock;if(kind==='real')return act('/stand/clock',{real:true});
+  // Берём ближайший учебный день студента и подбираем время под нужное состояние экрана.
+  const ls_=S.lessons.filter(l=>l.status!=='cancelled');
+  const key=dayKey(demoNow()),days=[...new Set(ls_.map(l=>dayKey(l.starts_at)))].sort();
+  const day=days.find(k=>k>=key)||key,ls=ls_.filter(l=>dayKey(l.starts_at)===day);
+  let time='08:50';
+  if(ls.length){
+    if(kind==='lesson')time=fT.format(new Date(new Date(ls[0].starts_at).getTime()+42*60000));
+    if(kind==='gap'){let g=ls.findIndex((l,i)=>i<ls.length-1&&new Date(ls[i+1].starts_at)-new Date(l.ends_at)>=3600000);
+      if(g<0)g=0;time=fT.format(new Date(new Date(ls[g].ends_at).getTime()+15*60000))}
+  }
+  act('/stand/clock',{time,date:day});
+});
+$('#resetBtn').onclick=()=>{
+  const b=$('#resetBtn');
+  if(!S.resetArmed){S.resetArmed=true;b.textContent='Нажмите ещё раз, чтобы сбросить';b.classList.add('primary');
+    setTimeout(()=>{S.resetArmed=false;b.textContent='Сбросить стенд';b.classList.remove('primary')},3500);return}
+  S.resetArmed=false;b.textContent='Сбросить стенд';b.classList.remove('primary');lastSrc='';
+  act('/stand/reset',{}).then(()=>{$('#app').contentWindow.location.reload()});
+};
+async function act(path,body){try{await api(path,body)}catch(e){console.log('stand',e.message)}lastSrc='';tick()}
+
+/* ===== Конвейер ===== */
+const TYPE={added:'Новая пара',moved:'Перенос',replaced:'Замена',cancelled:'Отмена',restored:'Пара возвращена'};
+const STATUS={ok:['check','актуально'],stale:['clock','устарело'],failed:['alert','ответ отклонён'],never:['refresh','загружается']};
+function renderInside(){
+  const o=S.ov;if(!o)return;
+  const p=o.pipeline[0];
+  const sec=(a,b)=>a&&b?Math.max(0,(new Date(b)-new Date(a))/1000):null;
+  const fmt=s=>s==null?'':'+'+s.toFixed(1).replace('.',',')+' с';
+  let steps;
+  if(p&&p.source_changed_at){
+    const t0=p.source_changed_at,d=sec(t0,p.detected_at),n=sec(t0,p.notified_at),dl=sec(t0,p.delivered_at);
+    const batchN=o.pipeline.filter(x=>x.batch_id===p.batch_id).length;
+    steps=[['БД','Правка в базе МГЛУ',fTS.format(new Date(t0)),true],
+      ['5','Sync worker прочитал источник и нашёл отличие',fmt(d),d!=null,`${TYPE[p.change_type]}${batchN>1?` и ещё ${batchN-1}`:''}. Запись в журнал, версия расписания группы выросла.`],
+      ['7','Событие ушло в Notification service',fmt(n),n!=null,p.notified_at?`Получателей: ${p.recipients}. Учитываются подгруппа и настройки студента.`:'Изменение далеко по дате или никого не касается: уведомление не нужно.'],
+      ['8–9','Уведомление доставлено на устройство',fmt(dl),dl!=null,'На стенде доставку имитирует само приложение опросом. В настоящем — FCM и APNs.'],
+      ['1–2','Телефон запросил новое расписание у API',dl!=null?'готово':'',dl!=null,'Передаёт номер своей версии и получает ответ из нашей базы. К МГЛУ запрос не идёт.']];
+    if(dl!=null){$('#lagNum').textContent=dl.toFixed(1).replace('.',',')+' с';$('#lagText').innerHTML='от правки в базе МГЛУ<br>до уведомления на телефоне'}
+    else{$('#lagNum').textContent='…';$('#lagText').textContent=p.notified_at?'Уведомление в пути.':'Изменение записано, уведомление не требуется.'}
+  }else{
+    steps=[['БД','Правка в базе МГЛУ','',false],['5','Sync worker читает источник и ищет отличия','',false],['7','Событие уходит в Notification service','',false],
+      ['8–9','Уведомление доставляется на устройство','',false],['1–2','Телефон запрашивает новое расписание у API','',false]];
+  }
+  $('#steps').innerHTML=steps.map(([n,t,d,on,s])=>`<li class="${on?'on':''}"><span class="n">${n}</span><span class="t">${t}${s?`<small>${esc(s)}</small>`:''}</span><span class="d">${d}</span></li>`).join('');
+  $('#pollNote').textContent=`опрос каждые ${o.poll.fast} с`;
+  $('#groups').innerHTML=o.groups.map(g=>{const [i,w]=STATUS[g.status]||STATUS.never;
+    return `<b>${esc(g.code)}</b><span class="v">версия ${g.schedule_version}</span><span class="st ${g.status}">${ic(i)}${w}</span>`}).join('');
+  $('#log').innerHTML=o.pipeline.length?o.pipeline.slice(0,6).map(c=>{const s=c.new||c.old;
+    let d=`${esc(s.subject)}, ${hm(s.starts_at)}`;
+    if(c.change_type==='replaced'&&c.old&&c.new)d+=`: ${esc(c.old.room||'онлайн')} → ${esc(c.new.room||'онлайн')}`;
+    if(c.change_type==='moved'&&c.old)d+=` (было ${hm(c.old.starts_at)})`;
+    return `<div><time>${fTS.format(new Date(c.detected_at))}</time><span><b>${TYPE[c.change_type]}</b> · ${esc(c.group_code)}<br>${d}</span></div>`}).join('')
+    :`<p class="empty-note">Изменений пока не было. Первая загрузка расписания сюда не попадает: это не изменение.</p>`;
+}
+
+function fit(){document.documentElement.style.setProperty('--s',Math.min(1,(innerHeight-44)/812).toFixed(3))}
+addEventListener('resize',fit);fit();
+tick();setInterval(tick,1000);
+</script>
+</body>
+</html>
