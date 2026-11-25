@@ -1,0 +1,85 @@
+# Нагрузочный стенд: отдельный проект mslu-load, обычный стенд (порт 8000) не трогает.
+# Порядок запуска — load/README.md.
+#
+# Целевой сервер из docs/review-answers.md (раздел 10) — 2 ядра / 4 ГБ на всё.
+# Здесь API, worker и PostgreSQL ограничены 1 + 0,5 + 1 ядром; k6 работает на той же
+# машине без ограничений (на тестовом сервере его нужно вынести на другую машину).
+name: mslu-load
+
+x-env: &env
+  MSLU_DSN: postgresql://mslu:${MSLU_DB_PASSWORD:-stand}@postgres:5432/mslu_app
+  MSLU_STAND_MODE: "1"
+  MSLU_JWT_PRIVATE_KEY_FILE: /load/data/jwt.pem   # тот же ключ, которым loadgen подписал токены k6
+  MSLU_FAKE_AD_DELAY: "0.3"                         # имитация AD отвечает 300 мс (Т6)
+  # Опрос групп ближе к бою, чем на демо-стенде: 500 групп по 2 с воркер не потянет и не должен.
+  MSLU_POLL_FAST: "45"
+  MSLU_POLL_WEEK: "600"
+  MSLU_POLL_SLOW: "3600"
+  MSLU_STALE_AFTER: "120"
+  MSLU_BACKOFF_BASE: "10"
+  MSLU_BACKOFF_MAX: "120"
+  MSLU_PROBE_INTERVAL: "10"
+  MSLU_API_WORKERS: ${API_WORKERS:-1}
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: mslu_app
+      POSTGRES_USER: mslu
+      POSTGRES_PASSWORD: ${MSLU_DB_PASSWORD:-stand}
+    ports:
+      - "5440:5432"
+    volumes:
+      - load_pgdata:/var/lib/postgresql/data
+    cpus: 1.0
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mslu -d mslu_app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: ..
+    image: mslu-stand-load
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *env
+    volumes:
+      - ./:/load
+    ports:
+      - "8020:8000"
+    # Процессы и ядра API: API_WORKERS=2 API_CPUS=2 docker compose ... up -d
+    cpus: ${API_CPUS:-1.0}
+    mem_limit: 1g
+
+  worker:
+    image: mslu-stand-load
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      app:
+        condition: service_started
+    environment:
+      <<: *env
+    volumes:
+      - ./:/load
+    cpus: 0.5
+    mem_limit: 512m
+
+  # docker compose -f docker-compose.load.yml run --rm k6 run scenarios/t1_morning.js
+  k6:
+    image: grafana/k6:0.54.0
+    profiles: ["tools"]
+    working_dir: /load
+    volumes:
+      - ./:/load
+    environment:
+      BASE: http://app:8000
+
+volumes:
+  load_pgdata:
