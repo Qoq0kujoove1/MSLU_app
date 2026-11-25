@@ -431,49 +431,43 @@ class HSwipe extends StatefulWidget {
 }
 
 class _HSwipeState extends State<HSwipe> {
-  Offset? _p0;
-  String? _axis;
-  bool _armed = false;
-  DateTime _t0 = DateTime.now(), _lastScroll = DateTime(2000);
+  // Жест — горизонтальное перетаскивание Flutter: оно соревнуется с вертикальной прокруткой списка,
+  // и кто первым сдвинулся достаточно, тот и забирает палец. Начали листать вбок — список вверх-вниз
+  // уже не прокручивается до отпускания; начали прокручивать — вбок не листается.
+  bool _on = false, _armed = false;
+  double _dx = 0;
 
-  void _end(bool cancel) {
-    if (_axis == 'x') {
-      final dx = widget.off.value, ms = DateTime.now().difference(_t0).inMilliseconds.clamp(1, 1 << 30);
-      final go = !cancel && (_armed || (dx.abs() / ms > T.flickV && dx.abs() > T.flickMin));
-      if (go && !_armed) haptic();
-      widget.onEnd(go ? (dx < 0 ? 1 : -1) : 0);
-    }
-    setState(() { _p0 = null; _axis = null; _armed = false; });
+  void _start(DragStartDetails _) {
+    if (widget.busy()) return;
+    _on = true; _dx = 0; _armed = false;
+  }
+
+  void _move(DragUpdateDetails d) {
+    if (!_on) return;
+    final w = MediaQuery.sizeOf(context).width;
+    _dx = (_dx + d.delta.dx).clamp(-w, w);
+    widget.off.value = _dx;
+    final armed = _dx.abs() >= w * T.dayPagePart;
+    if (armed != _armed) { _armed = armed; if (armed) haptic(); }
+  }
+
+  void _end(double velocity, {bool cancel = false}) {
+    if (!_on) return;
+    _on = false;
+    // резкий рывок (быстрее T.flickV) засчитывается и до порога, если палец прошёл хотя бы T.flickMin
+    final flick = velocity.abs() / 1000 > T.flickV && _dx.abs() > T.flickMin && velocity.sign == _dx.sign;
+    final go = !cancel && (_armed || flick);
+    if (go && !_armed) haptic();
+    widget.onEnd(go ? (_dx < 0 ? 1 : -1) : 0);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    return Listener(
-      onPointerDown: (e) {
-        if (!widget.enabled || widget.busy() || DateTime.now().difference(_lastScroll).inMilliseconds < 150) return; // палец остановил прокрутку — не свайп
-        _p0 = e.position; _axis = null; _t0 = DateTime.now();
-      },
-      onPointerMove: (e) {
-        if (_p0 == null || _axis == 'y') return;
-        final dx = e.position.dx - _p0!.dx, dy = e.position.dy - _p0!.dy;
-        if (_axis == null) {
-          if (Offset(dx, dy).distance < T.swipeStart) return;
-          setState(() => _axis = dx.abs() > dy.abs() * T.swipeRatio ? 'x' : 'y');
-          if (_axis == 'y') return;
-          _p0 = _p0! + Offset(dx.sign * T.swipeStart, 0); // без рывка на старте
-        }
-        final d = (e.position.dx - _p0!.dx).clamp(-w, w);
-        widget.off.value = d;
-        final armed = d.abs() >= w * T.dayPagePart;
-        if (armed != _armed) { if (armed) haptic(); setState(() => _armed = armed); }
-      },
-      onPointerUp: (_) => _end(false),
-      onPointerCancel: (_) => _end(true),
-      child: NotificationListener<ScrollUpdateNotification>(
-        onNotification: (_) { _lastScroll = DateTime.now(); return false; },
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: widget.enabled ? _start : null,
+        onHorizontalDragUpdate: widget.enabled ? _move : null,
+        onHorizontalDragEnd: widget.enabled ? (d) => _end(d.primaryVelocity ?? 0) : null,
+        onHorizontalDragCancel: widget.enabled ? () => _end(0, cancel: true) : null,
         child: widget.child,
-      ),
-    );
-  }
+      );
 }
