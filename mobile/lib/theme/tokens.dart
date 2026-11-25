@@ -28,6 +28,12 @@ class AppColors {
   static const splash = Color(0xFF0B1B3A);
   static const avatar = [Color(0xFF1F4FD8), Color(0xFFB8321F), Color(0xFF0E8F8A), Color(0xFF7A4FD8), Color(0xFFC0266D), Color(0xFF3F4A5C)];
 
+  /// Сплошная заливка контрастных кнопок и выделений (кнопка «Добавить», выбранный день, тост, чипы):
+  /// в светлой теме — тёмная (графит), в тёмной — молочная, как карточки светлой темы, а не голубовато-белая.
+  Color get solid => dark ? const Color(0xFFF9FAFB) : ink;
+  /// Текст и значки на заливке solid.
+  Color get onSolid => dark ? const Color(0xFF1E2A3D) : paper;
+
   /// Текст «акцентного» цвета: в светлой теме сам акцент, в тёмной — светлый вариант.
   Color get accentText => dark ? blueInk : blue;
 

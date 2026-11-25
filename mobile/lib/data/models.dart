@@ -18,7 +18,21 @@ class Me {
   String get phone => (j['contacts'] as Map?)?['phone'] ?? '';
   String get contactEmail => (j['contacts'] as Map?)?['email'] ?? email;
   String get groupLine => course == null ? groupCode : '$groupCode · $course курс';
+
+  // уровень и форма обучения, нормативный срок: бакалавриат очно — 8 семестров, очно-заочно — 9–10,
+  // специалитет — 10 и больше, магистратура — 4–5. Нет данных — считаем бакалавриат очно (8).
+  Map<String, dynamic> get study => (j['study'] as Map?)?.cast<String, dynamic>() ?? const {};
+  String get level => study['level'] ?? 'bachelor';
+  String get form => study['form'] ?? 'full_time';
+  int get semestersTotal => study['semesters_total'] ?? 8;
+  int get coursesTotal => (semestersTotal + 1) ~/ 2;
+  bool get onLeave => study['status'] == 'academic_leave';
+  String? get leaveUntil => study['leave_until'];
+  String get studyLine => '${levelNames[level] ?? level} · ${formNames[form] ?? form} форма';
 }
+
+const levelNames = {'bachelor': 'Бакалавриат', 'specialist': 'Специалитет', 'master': 'Магистратура', 'postgraduate': 'Аспирантура'};
+const formNames = {'full_time': 'очная', 'part_time': 'очно-заочная', 'extramural': 'заочная'};
 
 enum Kind { lec, sem, prac, lab, exam }
 
@@ -122,6 +136,8 @@ class PlanSession {
   String get title => j['title'] ?? '';
   String? get startsOn => j['session_starts_on'];
   String? get endsOn => j['session_ends_on'];
+  /// Последний семестр по нормативному сроку: сессия итоговая (госэкзамен, защита ВКР).
+  bool get isFinal => j['final'] == true;
   List<PlanItem> get items => [for (final x in j['items'] as List? ?? []) PlanItem((x as Map).cast<String, dynamic>())];
 }
 
@@ -142,6 +158,11 @@ class Session {
   final Map<String, dynamic> j;
   int get semester => j['semester'];
   String get title => j['title'] ?? '';
+  /// Итоги с датой экзамена — для календаря сессий.
+  List<({String subject, String kind, String mark, String? date})> get dated => [
+        for (final r in (j['results'] as List? ?? []))
+          (subject: r['subject'] as String, kind: r['kind'] as String, mark: '${r['mark']}', date: r['date'] as String?),
+      ];
   List<(String, String, String)> get results =>
       [for (final r in (j['results'] as List? ?? [])) (r['subject'] as String, r['kind'] as String, '${r['mark']}')];
 }

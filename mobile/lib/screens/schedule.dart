@@ -121,10 +121,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> with SingleTickerProvid
           label: '${dayNum(k)} ${months[monthIdx(k)]}, пар: ${dots(k).length}',
           onTap: () => _set(kk, m: 'day'),
           child: Container(
-            decoration: BoxDecoration(color: sel ? c.ink : c.card, borderRadius: BorderRadius.circular(T.rSm),
-                border: Border.all(color: sel ? c.ink : isT ? c.blue : c.line, width: isT && !sel ? 2 : 1)),
+            decoration: BoxDecoration(color: sel ? c.solid : c.card, borderRadius: BorderRadius.circular(T.rSm),
+                border: Border.all(color: sel ? c.solid : isT ? c.blue : c.line, width: isT && !sel ? 2 : 1)),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text('${dayNum(k)}', style: Fonts.sans(15, w: 600, color: sel ? c.paper : c.ink)),
+              Text('${dayNum(k)}', style: Fonts.sans(15, w: 600, color: sel ? c.onSolid : c.ink)),
               const SizedBox(height: 3),
               _Dots(dots(k), sel: sel, size: 4),
             ]),
@@ -243,7 +243,7 @@ class _Dots extends StatelessWidget {
         for (final k in shown)
           Container(width: d, height: d, margin: EdgeInsets.symmetric(horizontal: gap / 2),
               decoration: BoxDecoration(color: c.kindOn(k, inverse: sel), shape: BoxShape.circle)),
-        if (kinds.length > 7) Text('+', style: Fonts.sans(size * 2, w: 700, color: sel ? c.paper : c.ink3, height: .5)),
+        if (kinds.length > 7) Text('+', style: Fonts.sans(size * 2, w: 700, color: sel ? c.onSolid : c.ink3, height: .5)),
       ]),
     );
   }
@@ -313,7 +313,7 @@ class _DayStrip extends StatelessWidget {
             duration: motion ? const Duration(milliseconds: 380) : Duration.zero,
             curve: const Cubic(.3, 1.35, .5, 1),
             left: idx * cell + 3, width: cell - 6, top: 0, bottom: 0,
-            child: DecoratedBox(decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(T.rSm))),
+            child: DecoratedBox(decoration: BoxDecoration(color: c.solid, borderRadius: BorderRadius.circular(T.rSm))),
           ),
           Row(children: [
             for (var i = 0; i < 6; i++) () {
@@ -328,13 +328,13 @@ class _DayStrip extends StatelessWidget {
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       AnimatedDefaultTextStyle(
                         duration: const Duration(milliseconds: 200),
-                        style: Fonts.sans(12, w: 500, color: sel ? c.paper.withValues(alpha: .75) : c.ink3),
+                        style: Fonts.sans(12, w: 500, color: sel ? c.onSolid.withValues(alpha: .7) : c.ink3),
                         child: Text(ws[i]),
                       ),
                       const SizedBox(height: 3),
                       AnimatedDefaultTextStyle(
                         duration: const Duration(milliseconds: 200),
-                        style: Fonts.sans(17, w: 600, color: sel ? c.paper : isT ? c.blue : c.ink),
+                        style: Fonts.sans(17, w: 600, color: sel ? c.onSolid : isT ? c.blue : c.ink),
                         child: Text('${dayNum(k)}'),
                       ),
                       const SizedBox(height: 3),
