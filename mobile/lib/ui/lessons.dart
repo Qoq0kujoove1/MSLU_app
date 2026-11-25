@@ -88,7 +88,10 @@ class LessonRow extends StatelessWidget {
                           Text('ссылка в карточке', style: Fonts.sans(13.5, color: c.ink2)),
                         ])
                       : Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                          Row(mainAxisSize: MainAxisSize.min, children: [Ic('pin', size: 14, color: c.ink3), const SizedBox(width: 4), Text(l.place, style: Fonts.sans(13.5, color: c.ink2))]),
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Ic('pin', size: 14, color: c.ink3), const SizedBox(width: 4),
+                            Flexible(child: Text(l.place, maxLines: 2, overflow: TextOverflow.ellipsis, style: Fonts.sans(13.5, color: c.ink2))),
+                          ]),
                           if (l.room.isNotEmpty) Text('ауд. ${l.room}', style: Fonts.sans(13.5, w: 600, color: c.ink)),
                         ]),
                 ]),

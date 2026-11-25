@@ -27,6 +27,15 @@ class FakeServer {
   List<int>? photo;
   Map<String, dynamic> study = {'level': 'bachelor', 'form': 'full_time', 'semesters_total': 8, 'status': 'studying', 'leave_until': null};
   bool finalSemester = false;
+  /// Проверка вёрстки: все названия, ФИО и тексты в 3–4 раза длиннее обычных.
+  bool long = false;
+  static const _longKeys = {'subject', 'title', 'text', 'body', 'teacher', 'display_name', 'program', 'building', 'kind', 'room', 'author', 'code'};
+  Object? _lengthen(Object? o) => switch (o) {
+        Map m => {for (final e in m.entries) e.key: _longKeys.contains(e.key) && e.value is String && (e.value as String).isNotEmpty
+            ? '${e.value} ${e.value} — очень длинное название для проверки вёрстки ${e.value}' : _lengthen(e.value)},
+        List l => [for (final x in l) _lengthen(x)],
+        _ => o,
+      };
   final settings = <String, bool>{'schedule_changes': true, 'new_grades': true, 'homework_updates': true, 'announcements': false};
 
   Map<String, dynamic> l(String id, String s, String e, String subj, {String b = 'Остоженка 36', String r = '403'}) => {
@@ -37,7 +46,7 @@ class FakeServer {
   Future<http.Response> handle(http.Request q) async {
     final p = q.url.path;
     calls.add(p);
-    http.Response j(Object o, [int s = 200]) => http.Response.bytes(utf8.encode(jsonEncode(o)), s, headers: {'content-type': 'application/json'});
+    http.Response j(Object o, [int s = 200]) => http.Response.bytes(utf8.encode(jsonEncode(long ? _lengthen(o) : o)), s, headers: {'content-type': 'application/json'});
     if (p == '/api/v1/auth/login') {
       final b = jsonDecode(q.body);
       if (b['password'] != 'mslu2026') return j({'error': {'code': 'INVALID_CREDENTIALS', 'message': 'Неверный логин или пароль. Проверьте раскладку и Caps Lock.'}}, 401);
@@ -351,7 +360,7 @@ void main() {
     expect(find.text('Январь 2027'), findsOneWidget);
     expect(find.text('5 семестр · зимняя сессия'), findsOneWidget);
     expect(find.text('Философия'), findsNWidgets(2), reason: 'в текущей сессии и в календаре');
-    expect(find.text('Стилистика · курсовая'), findsOneWidget, reason: 'без даты — в месяце своей сессии');
+    expect(find.text('Дата появится позже'), findsOneWidget, reason: 'без даты — в месяце своей сессии');
     // выбрали день — под календарём только он
     Finder sem(bool Function(String) ok) => find.byWidgetPredicate((w) => w is Semantics && ok(w.properties.label ?? ''));
     final cell = sem((l) => l.startsWith('12 января'));
@@ -361,7 +370,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     for (var i = 0; i < 5; i++) { await t.pump(const Duration(milliseconds: 100)); } // старый список доиграл исчезновение
     expect(find.text(dayLabel('2027-01-12')), findsOneWidget);
-    expect(find.text('Стилистика · курсовая'), findsNothing);
+    expect(find.text('Дата появится позже'), findsNothing);
     // стрелкой — следующий месяц с экзаменами (пустые пропускаются): летняя сессия 6 семестра
     Future<void> settle() async { await t.pump(const Duration(milliseconds: 300)); for (var i = 0; i < 8; i++) { await t.pump(const Duration(milliseconds: 100)); } }
     await t.tap(sem((l) => l == 'Следующий месяц с экзаменами'));
@@ -466,7 +475,7 @@ void main() {
     expect(find.text('5 семестр из 5'), findsOneWidget);
     expect(find.text('Зимняя сессия · итоговая'), findsOneWidget);
     expect(find.textContaining('следующей сессии не будет'), findsOneWidget);
-    expect(find.text('Защита ВКР'), findsOneWidget);
+    expect(find.text('Защита ВКР'), findsNWidgets(2), reason: 'в текущей сессии и в календаре экзаменов (дата позже)');
     expect(find.textContaining('Академический отпуск до'), findsOneWidget);
     expect(find.text('Летняя сессия'), findsNothing);
     await done(t, st2);
@@ -489,6 +498,82 @@ void main() {
     expect(pos.pixels, y0, reason: 'жест уже горизонтальный — прокрутки нет');
     await g.up();
     await t.pump(const Duration(milliseconds: 800));
+    await done(t, st);
+  });
+
+  testWidgets('вёрстка: длинные названия на узком экране нигде не вылезают за рамки', (t) async {
+    // любой «вылезший» текст или блок Flutter сообщает как ошибку — тест падает на первом таком экране
+    final (st, srv) = await boot(t);
+    srv.long = true;
+    srv.finalSemester = true;
+    srv.study = {'level': 'specialist', 'form': 'part_time', 'semesters_total': 5, 'status': 'academic_leave', 'leave_until': '2027-02-01'};
+    await t.binding.setSurfaceSize(const Size(320, 640));
+    await signIn(t, st);
+    Future<void> settle() async { for (var i = 0; i < 6; i++) { await t.pump(const Duration(milliseconds: 150)); } }
+    Future<void> scrollAll() async {
+      for (var i = 0; i < 8; i++) {
+        final s = find.byType(Scrollable);
+        if (s.evaluate().isEmpty) return;
+        await t.drag(s.first, const Offset(0, -400), warnIfMissed: false);
+        await settle();
+      }
+    }
+    Finder sem(bool Function(String) ok) => find.byWidgetPredicate((w) => w is Semantics && ok(w.properties.label ?? ''));
+    Future<void> tab(String name) async { await t.tap(find.text(name).last); await settle(); }
+
+    await scrollAll(); // Главная
+    await tab('Пары');
+    for (final m in ['День', 'Неделя', 'Месяц']) { await t.tap(find.text(m)); await settle(); await scrollAll(); await t.drag(find.byType(Scrollable).first, const Offset(0, 3000), warnIfMissed: false); await settle(); }
+    await tab('Оценки');
+    await scrollAll();
+    // все месяцы календаря экзаменов и выпадающий список
+    for (var i = 0; i < 12; i++) {
+      final back = sem((l) => l == 'Предыдущий месяц с экзаменами');
+      if (back.evaluate().isEmpty) break;
+      await t.ensureVisible(back); await t.tap(back, warnIfMissed: false); await settle();
+    }
+    for (var i = 0; i < 12; i++) {
+      final next = sem((l) => l == 'Следующий месяц с экзаменами');
+      if (next.evaluate().isEmpty) break;
+      await t.ensureVisible(next); await t.tap(next, warnIfMissed: false); await settle();
+    }
+    final pick = sem((l) => l == 'Выбрать месяц');
+    await t.ensureVisible(pick); await t.tap(pick); await settle();
+    await tab('ДЗ'); await scrollAll();
+    await tab('Профиль'); await scrollAll();
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 3000), warnIfMissed: false); await settle();
+    await t.tap(find.byType(Avatar).first); await settle(); await scrollAll();
+    // панели: каждую открыть, прокрутить до конца и закрыть кнопкой «Назад»
+    Future<void> back() async { final b = sem((l) => l == 'Назад'); if (b.evaluate().isNotEmpty) { await t.tap(b.last, warnIfMissed: false); await settle(); } }
+    await back();
+    var opened = 0;
+    for (final (row, marker) in [('Карта корпусов', 'Обозначения'), ('Справка об обучении', 'Отправить заявку'), ('Настройки уведомлений', 'Что присылать'), ('Сменить пароль', 'Новый пароль')]) {
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 3000), warnIfMissed: false); await settle();
+      final f = sem((l) => l == row);
+      for (var i = 0; i < 6 && f.evaluate().isEmpty; i++) { await t.drag(find.byType(Scrollable).first, const Offset(0, -300), warnIfMissed: false); await settle(); }
+      await t.tap(f.first, warnIfMissed: false); await settle();
+      if (find.text(marker).evaluate().isNotEmpty) opened++;
+      await scrollAll(); await back();
+    }
+    expect(opened, 4, reason: 'все четыре панели профиля действительно открывались');
+    // уведомления (шторка) и карточка пары с главной
+    await tab('Главная');
+    await t.tap(sem((l) => l.startsWith('Уведомления')).first, warnIfMissed: false); await settle(); await scrollAll();
+    await t.tap(sem((l) => l == 'Закрыть уведомления').first, warnIfMissed: false); await settle();
+    await tab('Пары');
+    await t.tap(find.text('День')); await settle();
+    final lesson = find.textContaining('Стилистика');
+    await t.ensureVisible(lesson.first); await settle();
+    expect(lesson, findsWidgets);
+    await t.tap(lesson.first, warnIfMissed: false); await settle();
+    expect(find.text('Пара'), findsWidgets, reason: 'карточка пары открылась');
+    await scrollAll(); await back();
+    // новое ДЗ
+    await tab('ДЗ');
+    await t.tap(sem((l) => l == 'Добавить задание').first, warnIfMissed: false); await settle();
+    expect(find.text('Новое ДЗ'), findsWidgets, reason: 'форма нового ДЗ открылась');
+    await scrollAll(); await back();
+    expect(t.takeException(), isNull);
     await done(t, st);
   });
 }
