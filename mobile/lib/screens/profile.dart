@@ -188,20 +188,58 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(children: [
-                  Ic(app.bioKind == 'face' ? 'face' : 'finger', size: 22, color: c.ink2), const SizedBox(width: 14),
+                  Ic(bioIcon(app.bioKind), size: 22, color: c.ink2), const SizedBox(width: 14),
                   Expanded(child: Text('Вход ${bioName(app.bioKind)}', style: Fonts.sans(15, color: c.ink))),
                   Switch2(on: app.bioOn),
                 ]),
               ),
             ),
           ),
-        row('lock', 'Сменить пароль на сайте МГЛУ', () {
-          app.say('Откроется страница смены пароля на сайте МГЛУ');
-          launchUrl(Uri.parse(msluPasswordUrl), mode: LaunchMode.externalApplication);
-        }),
+        row('lock', 'Сменить пароль', () => openPasswordInfo(context)),
         row('logout', 'Выйти на этом устройстве', () => app.signOut(), color: c.bad, chev: false),
       ]),
       Hint('Пароль общий с учётной записью МГЛУ и меняется только на сайте вуза.', pad: const EdgeInsets.fromLTRB(4, 8, 4, 0)),
+    ]);
+  }
+}
+
+/// «Сменить пароль»: требования к новому паролю и переход на сайт МГЛУ (пароль общий с учётной записью вуза,
+/// в приложении не меняется и не хранится).
+void openPasswordInfo(BuildContext context) => context.panels.open('Смена пароля', (_) => const _Password());
+
+class _Password extends StatelessWidget {
+  const _Password();
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    Widget need(String t, String ex) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(children: [
+            Container(width: 26, height: 26, alignment: Alignment.center, decoration: BoxDecoration(color: c.okSoft, shape: BoxShape.circle),
+                child: Ic('check', size: 15, color: c.ok)),
+            const SizedBox(width: 12),
+            Expanded(child: Text(t, style: Fonts.sans(15, w: 500, color: c.ink))),
+            Text(ex, style: Fonts.sans(14, w: 600, color: c.ink3)),
+          ]),
+        );
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+      Text('Новый пароль', style: Fonts.serif(26, color: c.ink)),
+      const SizedBox(height: 6),
+      Text('Пароль общий с учётной записью МГЛУ и меняется на сайте вуза.', style: Fonts.sans(14.5, color: c.ink2, height: 1.45)),
+      const SizedBox(height: 16),
+      Text('В пароле обязательно должны быть:', style: Fonts.sans(14, w: 600, color: c.ink2)),
+      const SizedBox(height: 8),
+      ListBox(margin: EdgeInsets.zero, children: [
+        need('Заглавные буквы', 'A–Z'),
+        need('Строчные буквы', 'a–z'),
+        need('Цифры', '0–9'),
+        need('Специальные символы', '! @ # % ?'),
+      ]),
+      const SizedBox(height: 10),
+      const Alert('Пароль без любого из этих символов не подойдёт — сайт его не примет.', icon: 'alert', weight: 500),
+      const SizedBox(height: 6),
+      Btn('Перейти на сайт МГЛУ', icon: 'link', onTap: () => launchUrl(Uri.parse(msluPasswordUrl), mode: LaunchMode.externalApplication)),
+      Hint('После смены пароля приложение попросит войти заново — не позже чем через час.', center: true),
     ]);
   }
 }
