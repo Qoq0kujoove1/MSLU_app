@@ -1,0 +1,75 @@
+# Живой стенд MSLU App: PostgreSQL 16 + API + Sync worker (отдельный сервис).
+# Запуск:  docker compose up --build    → http://localhost:8000
+
+x-env: &env
+  MSLU_DSN: postgresql://mslu:${MSLU_DB_PASSWORD:-stand}@postgres:5432/mslu_app
+  # Режим стенда: ?as=, /stand и /db, имитация AD, ключ JWT создаётся при запуске.
+  # Остальные настройки — в .env.example.
+  MSLU_STAND_MODE: "1"
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: mslu-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mslu_app
+      POSTGRES_USER: mslu
+      POSTGRES_PASSWORD: ${MSLU_DB_PASSWORD:-stand}
+    ports:
+      - "5433:5432"   # 5433 снаружи: 5432 часто занят локальным PostgreSQL
+    volumes:
+      - mslu_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mslu -d mslu_app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    image: mslu-stand
+    container_name: mslu-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *env
+      # ключ подписи входа — в томе: перезапуск и пересборка стенда не завершают сессии в приложении
+      MSLU_JWT_PRIVATE_KEY_FILE: /srv/keys/jwt.pem
+      MSLU_JWT_CREATE_KEY: "1"
+    volumes:
+      - mslu_keys:/srv/keys
+    ports:
+      - "8000:8000"
+
+  # Sync worker: читает «МГЛУ», пишет расписание и уведомления, периодические задачи.
+  # Упал — Docker поднимает снова. Завис — сам выходит (сторож), и Docker поднимает снова.
+  worker:
+    image: mslu-stand
+    container_name: mslu-worker
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      app:
+        condition: service_started   # тот же образ: собирается сервисом app
+    environment:
+      <<: *env
+      # На стенде отсрочки в секундах, чтобы «Недоступен → Работает» было видно сразу.
+      # В бою значения по умолчанию: 60 / 1800 / 60 (1, 2, 4… минуты, пробный запрос раз в минуту).
+      MSLU_BACKOFF_BASE: "2"
+      MSLU_BACKOFF_MAX: "10"
+      MSLU_PROBE_INTERVAL: "3"
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.worker", "--check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  mslu_pgdata:
+  mslu_keys:
