@@ -590,10 +590,10 @@ class _UpdatePill extends StatelessWidget {
       child: Center(
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-          decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(999)),
+          decoration: BoxDecoration(color: c.solid, borderRadius: BorderRadius.circular(999)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Ic('up', size: 18, color: c.paper), const SizedBox(width: 8),
-            Text('Вышла новая версия', style: Fonts.sans(14, w: 600, color: c.paper)),
+            Ic('up', size: 18, color: c.onSolid), const SizedBox(width: 8),
+            Text('Вышла новая версия', style: Fonts.sans(14, w: 600, color: c.onSolid)),
             const SizedBox(width: 10),
             Press(
               label: 'Обновить приложение', onTap: webReload,
@@ -648,8 +648,8 @@ class _ToastState extends State<_Toast> {
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 320),
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-                decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(14)),
-                child: Text(_s, textAlign: TextAlign.center, style: Fonts.sans(14, w: 600, color: c.paper)),
+                decoration: BoxDecoration(color: c.solid, borderRadius: BorderRadius.circular(14)),
+                child: Text(_s, textAlign: TextAlign.center, style: Fonts.sans(14, w: 600, color: c.onSolid)),
               ),
             ),
           ),

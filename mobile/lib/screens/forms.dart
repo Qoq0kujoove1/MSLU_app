@@ -22,8 +22,8 @@ class Pick extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 280),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(color: on ? c.ink : c.paper, borderRadius: BorderRadius.circular(999), border: Border.all(color: on ? c.ink : c.line, width: 1.5)),
-        child: Text(text, style: Fonts.sans(14, w: 500, color: on ? c.paper : c.ink)),
+        decoration: BoxDecoration(color: on ? c.solid : c.paper, borderRadius: BorderRadius.circular(999), border: Border.all(color: on ? c.solid : c.line, width: 1.5)),
+        child: Text(text, style: Fonts.sans(14, w: 500, color: on ? c.onSolid : c.ink)),
       ),
     );
   }

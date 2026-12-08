@@ -25,6 +25,8 @@ class FakeServer {
   bool expireNext = false;
   final calls = <String>[];
   List<int>? photo;
+  Map<String, dynamic> study = {'level': 'bachelor', 'form': 'full_time', 'semesters_total': 8, 'status': 'studying', 'leave_until': null};
+  bool finalSemester = false;
   final settings = <String, bool>{'schedule_changes': true, 'new_grades': true, 'homework_updates': true, 'announcements': false};
 
   Map<String, dynamic> l(String id, String s, String e, String subj, {String b = 'Остоженка 36', String r = '403'}) => {
@@ -51,7 +53,7 @@ class FakeServer {
       return j({'error': {'code': 'TOKEN_EXPIRED', 'message': 'Токен истёк'}}, 401);
     }
     return switch (p) {
-      '/api/v1/me' => j({'display_name': 'Анна Иванова', 'email': 'anna@example.test', 'group': {'code': 'ЛГ-О-231', 'course_year': 3, 'program': 'Лингвистика'}, 'semester': 5, 'contacts': {'phone': '', 'email': 'anna@example.test'}}),
+      '/api/v1/me' => j({'display_name': 'Анна Иванова', 'email': 'anna@example.test', 'group': {'code': 'ЛГ-О-231', 'course_year': 3, 'program': 'Лингвистика'}, 'semester': 5, 'contacts': {'phone': '', 'email': 'anna@example.test'}, 'study': study}),
       '/api/v1/schedule' => j({
           'sync': {'status': 'ok', 'schedule_version': 1, 'age_seconds': 3}, 'server_time': serverTime,
           'lessons': [l('x1', '14:30', '15:50', 'Философия'), l('x2', '16:00', '17:20', 'Стилистика', b: 'Остоженка 38с1', r: '101')],
@@ -59,17 +61,18 @@ class FakeServer {
       '/api/v1/notifications' => j({'items': [], 'unread': 2}),
       '/api/v1/exams' => j({'items': []}),
       '/api/v1/grades/sessions' => j({'sessions': [
-          {'semester': 4, 'title': 'Летняя сессия 2026', 'results': [{'subject': 'Лексикология', 'kind': 'Экзамен', 'mark': 5}]},
-          {'semester': 3, 'title': 'Зимняя сессия 2026', 'results': [{'subject': 'Фонетика', 'kind': 'Экзамен', 'mark': 4}]},
+          {'semester': 4, 'title': 'Летняя сессия 2026', 'results': [{'subject': 'Лексикология', 'kind': 'Экзамен', 'mark': 5, 'date': '2026-06-20'}]},
+          {'semester': 3, 'title': 'Зимняя сессия 2026', 'results': [{'subject': 'Фонетика', 'kind': 'Экзамен', 'mark': 4, 'date': '2026-01-20'}]},
         ]}),
       '/api/v1/homework' => j({'items': [{'id': 'note:1', 'subject': 'Философия', 'text': 'Реферат', 'due_at': '2026-11-20T23:59:00+03:00', 'author': 'Для себя', 'done': false}]}),
       '/api/v1/documents' => j({'items': []}),
       '/api/v1/grades/plan' => j({'current_semester': 5, 'sessions': [
-          {'semester': 5, 'title': 'Зимняя сессия', 'session_starts_on': '2027-01-09', 'session_ends_on': '2027-01-31', 'items': [
+          {'semester': 5, 'title': 'Зимняя сессия', 'final': finalSemester, 'session_starts_on': '2027-01-09', 'session_ends_on': '2027-01-31', 'items': [
             {'subject': 'Философия', 'control': 'exam', 'starts_at': '2027-01-12T10:00:00+03:00', 'building': 'Остоженка 36', 'room': '110'},
             {'subject': 'Стилистика', 'control': 'coursework', 'starts_at': null},
+            if (finalSemester) {'subject': 'Выпускная квалификационная работа', 'control': 'thesis', 'starts_at': null},
           ]},
-          {'semester': 6, 'title': 'Летняя сессия', 'session_starts_on': null, 'session_ends_on': null, 'items': [
+          if (!finalSemester) {'semester': 6, 'title': 'Летняя сессия', 'session_starts_on': null, 'session_ends_on': null, 'items': [
             {'subject': 'Теория перевода', 'control': 'graded_credit', 'starts_at': null},
           ]},
         ]}),
@@ -335,34 +338,51 @@ void main() {
     await done(t, st);
   });
 
-  testWidgets('«Оценки»: семестры лентой — план с датами, следующий без дат, прошлые итоги; листание пальцем', (t) async {
+  testWidgets('«Оценки»: текущая сессия, ниже календарь экзаменов — месяцы, семестры, выбор дня, прошлые с оценками', (t) async {
     final (st, _) = await boot(t);
     await signIn(t, st);
     await t.tap(find.text('Оценки').last);
     await t.pump(const Duration(milliseconds: 400));
-    Future<void> swipe(double dx) async {
-      final g = await t.startGesture(const Offset(200, 600));
-      for (var i = 0; i < 12; i++) { await g.moveBy(Offset(dx / 12, 0)); await t.pump(const Duration(milliseconds: 16)); }
-      await g.up();
-      await t.pump(const Duration(milliseconds: 300));
-      await t.pump(const Duration(milliseconds: 800));
-    }
-    // по умолчанию — текущий семестр: даты сессии, счётчики, экзамен с датой и курсовая без даты
+    // только текущая сессия
     expect(find.text('Зимняя сессия'), findsOneWidget);
-    expect(find.text('Философия'), findsOneWidget);
-    expect(find.text('Курсовая'), findsOneWidget);
-    expect(find.text('сдаётся до сессии'), findsOneWidget);
-    expect(find.text('1 экзамен'), findsOneWidget);
-    await swipe(-200); // влево — следующий семестр: даты позже
-    expect(find.text('Теория перевода'), findsOneWidget);
-    expect(find.text('Даты сессии появятся позже'), findsOneWidget);
-    await swipe(-200); // дальше некуда
-    expect(find.text('Теория перевода'), findsOneWidget);
-    await swipe(200); await swipe(200); // вправо — прошлый семестр (итоги)
+    expect(find.text('Летняя сессия'), findsNothing);
+    expect(find.text('Расписание экзаменов', findRichText: true), findsOneWidget);
+    // календарь открыт на месяце ближайшего экзамена
+    expect(find.text('Январь 2027'), findsOneWidget);
+    expect(find.text('5 семестр · зимняя сессия'), findsOneWidget);
+    expect(find.text('Философия'), findsNWidgets(2), reason: 'в текущей сессии и в календаре');
+    expect(find.text('Стилистика · курсовая'), findsOneWidget, reason: 'без даты — в месяце своей сессии');
+    // выбрали день — под календарём только он
+    Finder sem(bool Function(String) ok) => find.byWidgetPredicate((w) => w is Semantics && ok(w.properties.label ?? ''));
+    final cell = sem((l) => l.startsWith('12 января'));
+    await t.ensureVisible(cell);
+    await t.pump(const Duration(milliseconds: 200));
+    await t.tap(cell);
+    await t.pump(const Duration(milliseconds: 400));
+    for (var i = 0; i < 5; i++) { await t.pump(const Duration(milliseconds: 100)); } // старый список доиграл исчезновение
+    expect(find.text(dayLabel('2027-01-12')), findsOneWidget);
+    expect(find.text('Стилистика · курсовая'), findsNothing);
+    // стрелкой — следующий месяц с экзаменами (пустые пропускаются): летняя сессия 6 семестра
+    Future<void> settle() async { await t.pump(const Duration(milliseconds: 300)); for (var i = 0; i < 8; i++) { await t.pump(const Duration(milliseconds: 100)); } }
+    await t.tap(sem((l) => l == 'Следующий месяц с экзаменами'));
+    await settle();
+    expect(find.text('Июнь 2027'), findsOneWidget);
+    expect(find.text('6 семестр · летняя сессия'), findsOneWidget);
+    // назад — сразу январь 2027, без пустых месяцев между ними
+    await t.tap(sem((l) => l == 'Предыдущий месяц с экзаменами'));
+    await settle();
+    expect(find.text('Январь 2027'), findsOneWidget);
+    // выпадающий список: только месяцы с экзаменами, каждый один раз
+    await t.tap(sem((l) => l == 'Выбрать месяц'));
+    await settle();
+    for (final k in ['Январь 2026', 'Июнь 2026', 'Июнь 2027']) { expect(find.text(k), findsOneWidget); }
+    expect(find.text('Февраль 2027'), findsNothing);
+    await t.tap(find.text('Июнь 2026'));
+    await settle();
+    expect(find.text('Июнь 2026'), findsOneWidget, reason: 'список закрылся, месяц выбран');
+    expect(find.text('4 семестр · летняя сессия'), findsOneWidget);
     expect(find.text('Лексикология'), findsOneWidget);
-    expect(find.text('сдано 1 из 1'), findsOneWidget);
-    await swipe(200);
-    expect(find.text('Фонетика'), findsOneWidget);
+    expect(sem((l) => l == 'Оценка: 5'), findsOneWidget);
     await done(t, st);
   });
 
@@ -420,5 +440,35 @@ void main() {
     expect(find.text('Что присылать'), findsNothing);
     expect(find.text('все включены'), findsOneWidget);
     await done(t, st);
+  });
+
+  testWidgets('срок обучения: очно-заочная (9 семестров), последний семестр — итоговая сессия, академический отпуск', (t) async {
+    final (st, srv) = await boot(t);
+    srv.study = {'level': 'bachelor', 'form': 'part_time', 'semesters_total': 9, 'status': 'studying', 'leave_until': null};
+    await signIn(t, st);
+    await t.tap(find.text('Профиль'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('Бакалавриат · очно-заочная форма'), findsOneWidget);
+    expect(find.textContaining('3 курс из 5'), findsOneWidget);
+    await t.tap(find.text('Оценки').last);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('5 семестр из 9'), findsOneWidget);
+    expect(find.textContaining('итоговая'), findsNothing);
+    await done(t, st);
+
+    // магистратура: текущий семестр — последний; академический отпуск
+    final (st2, srv2) = await boot(t);
+    srv2.study = {'level': 'master', 'form': 'full_time', 'semesters_total': 5, 'status': 'academic_leave', 'leave_until': '2027-02-01'};
+    srv2.finalSemester = true;
+    await signIn(t, st2);
+    await t.tap(find.text('Оценки').last);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('5 семестр из 5'), findsOneWidget);
+    expect(find.text('Зимняя сессия · итоговая'), findsOneWidget);
+    expect(find.textContaining('следующей сессии не будет'), findsOneWidget);
+    expect(find.text('Защита ВКР'), findsOneWidget);
+    expect(find.textContaining('Академический отпуск до'), findsOneWidget);
+    expect(find.text('Летняя сессия'), findsNothing);
+    await done(t, st2);
   });
 }
