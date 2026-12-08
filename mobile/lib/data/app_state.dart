@@ -62,7 +62,8 @@ class AppState extends ChangeNotifier {
   // ===== запуск и вход =====
   Future<void> start() async {
     _prefs ??= await SharedPreferences.getInstance();
-    final had = await api.restore();
+    var had = false;
+    try { had = await api.restore(); } catch (_) {} // хранилище недоступно — просто экран входа, а не вечная заставка
     if (!had) { gate = Gate.login; notifyListeners(); return; }
     gate = Gate.loading;
     notifyListeners();
@@ -78,6 +79,10 @@ class AppState extends ChangeNotifier {
       if (e.network) return 'Нет сети. Для входа нужен интернет.';
       if (e.code == 'ACCOUNT_DISABLED') return 'Аккаунт отключён. Обратитесь в деканат.';
       return e.message; // тексты ошибок входа сервер даёт готовые
+    } catch (e) {
+      // что угодно ещё (хранилище, сбой браузера) — сказать об этом, а не висеть на «Входим…»
+      debugPrint('signIn: $e');
+      return 'Не получилось войти на этом устройстве. Попробуйте ещё раз.';
     }
     _reset();
     gate = Gate.loading;

@@ -1,11 +1,11 @@
 {
-    "name": "mslu_app",
-    "short_name": "mslu_app",
+    "name": "MSLU App",
+    "short_name": "MSLU",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0B1B3A",
+    "theme_color": "#F3F6FB",
+    "description": "Расписание, оценки, ДЗ и справки для студентов МГЛУ",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
@@ -31,5 +31,6 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ]
+    ],
+    "lang": "ru"
 }
