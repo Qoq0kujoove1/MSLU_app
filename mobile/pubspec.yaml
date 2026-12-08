@@ -27,6 +27,7 @@ flutter:
   assets:
     - assets/icons/
     - assets/app-icons/
+    - assets/photos/
   fonts:
     - family: Golos
       fonts:

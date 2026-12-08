@@ -1,5 +1,6 @@
 // MSLU App — приложение студента МГЛУ. Поведение: docs/app-spec.md, токены: design/flutter/tokens.json.
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 
 import 'data/app_state.dart';
@@ -35,6 +36,9 @@ class MsluApp extends StatelessWidget {
 
 class _NoGlow extends ScrollBehavior {
   const _NoGlow();
+  // мышью тоже можно тянуть списки и ленту фото (смотрим веб-сборку на компьютере)
+  @override
+  Set<PointerDeviceKind> get dragDevices => {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus};
   @override
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
 }

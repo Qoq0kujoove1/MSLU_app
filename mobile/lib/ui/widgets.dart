@@ -80,6 +80,7 @@ class CardBox extends StatelessWidget {
         padding: pad,
         decoration: BoxDecoration(color: color ?? context.c.card, borderRadius: BorderRadius.circular(radius),
             border: Border.all(color: border ?? context.c.line)),
+        clipBehavior: Clip.antiAlias, // цветные полосы внутри (подсказка, план) не вылезают за скругление
         child: child,
       );
 }
