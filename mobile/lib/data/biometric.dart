@@ -4,6 +4,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../core/web_bridge.dart';
+
 class Biometric {
   const Biometric();
 
@@ -11,7 +13,8 @@ class Biometric {
   /// null — на устройстве нет биометрии
   /// (или она не настроена) — тогда и пункта в профиле нет.
   Future<String?> kind() async {
-    if (kIsWeb) return null; // в браузере нет системной биометрии
+    // веб (iPhone через сайт): WebAuthn — на iPhone это Face ID / Touch ID, в других браузерах отпечаток или лицо
+    if (kIsWeb) return await webBioAvailable() ? (defaultTargetPlatform == TargetPlatform.iOS ? 'face' : 'any') : null;
     try {
       final a = LocalAuthentication();
       if (!await a.isDeviceSupported()) return null;
@@ -29,6 +32,7 @@ class Biometric {
 
   /// Системное окно биометрии. true — подтверждено; false — отмена, неудача или блокировка.
   Future<bool> confirm(String reason) async {
+    if (kIsWeb) return webBioConfirm('MSLU App');
     try {
       return await LocalAuthentication().authenticate(localizedReason: reason, biometricOnly: true, persistAcrossBackgrounding: true);
     } catch (e) {
@@ -36,6 +40,11 @@ class Biometric {
       return false;
     }
   }
+}
+
+extension BiometricForget on Biometric {
+  /// Выключили вход по биометрии или вышли: веб-ключ на этом устройстве удаляется (на телефоне хранить нечего).
+  void forget() { if (kIsWeb) webBioForget(); }
 }
 
 /// Название для текста: «Face ID» / «Touch ID» на iPhone, на Android — «по лицу», «по отпечатку» или «по лицу или отпечатку».

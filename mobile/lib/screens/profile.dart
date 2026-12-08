@@ -18,6 +18,48 @@ import 'map.dart';
 const msluPasswordUrl = 'https://lk.mslu.example/password';
 
 const notifySettings = [('Замены и отмены', 'schedule_changes'), ('Новые оценки', 'new_grades'), ('Дедлайны ДЗ', 'homework_updates'), ('Объявления', 'announcements')];
+const _notifyInfo = {
+  'schedule_changes': 'Пару перенесли, отменили или сменили аудиторию',
+  'new_grades': 'Появилась оценка за экзамен или зачёт',
+  'homework_updates': 'Новое задание или близкий срок сдачи',
+  'announcements': 'Объявления факультета и вуза',
+};
+
+/// «Уведомления»: какие push присылать. Закрывается кнопкой «Назад» или свайпом вправо, как любая панель.
+void openNotifySettings(BuildContext context) => context.panels.open('Уведомления', (context) {
+      final app = context.app, c = context.c;
+      return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+        Text('Что присылать', style: Fonts.serif(26, color: c.ink)),
+        const SizedBox(height: 6),
+        Text('Уведомления приходят на этот телефон, даже когда приложение закрыто.', style: Fonts.sans(14.5, color: c.ink2, height: 1.45)),
+        const SizedBox(height: 14),
+        ListBox(margin: EdgeInsets.zero, children: [
+          for (final (t, k) in notifySettings)
+            Semantics(
+              toggled: app.settings[k] ?? false,
+              child: Press(
+                scale: .975, label: t,
+                onTap: () { haptic(); app.setSetting(k, !(app.settings[k] ?? false)); },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(t, style: Fonts.sans(15, color: c.ink)),
+                        const SizedBox(height: 2),
+                        Text(_notifyInfo[k] ?? '', style: Fonts.sans(12.5, color: c.ink3, height: 1.3)),
+                      ]),
+                    ),
+                    const SizedBox(width: 10),
+                    Switch2(on: app.settings[k] ?? false),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+        Hint('Замены и отмены пар лучше не выключать — это главное, ради чего нужно приложение.', pad: const EdgeInsets.fromLTRB(4, 10, 4, 0)),
+      ]);
+    });
 const themes = [('system', 'Как в системе'), ('light', 'Светлая'), ('dark', 'Тёмная')];
 
 /// Стикеры на аватарку — флаги: страны языков, которые изучают в МГЛУ, и Россия.
@@ -152,20 +194,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
         )
       else
         ListBox(margin: EdgeInsets.zero, children: [kv('phone', 'Телефон', (me?.phone.isEmpty ?? true) ? 'не указан' : me!.phone), kv('mail', 'Почта', me?.contactEmail ?? '')]),
-      const SecHead('Уведомления'),
-      ListBox(margin: EdgeInsets.zero, children: [
-        for (final (t, k) in notifySettings)
-          Semantics(
-            toggled: app.settings[k] ?? false,
-            child: Press(
-              scale: .975, label: t,
-              onTap: () { haptic(); app.setSetting(k, !(app.settings[k] ?? false)); },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(children: [Expanded(child: Text(t, style: Fonts.sans(15, color: c.ink))), Switch2(on: app.settings[k] ?? false)]),
-              ),
-            ),
+      // уведомления — отдельным экраном, как карта корпусов: строка с итогом, внутри переключатели
+      ListBox(children: [
+        Press(
+          scale: .975, label: 'Настройки уведомлений', onTap: () => openNotifySettings(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(children: [
+              Ic('bell', color: c.ink), const SizedBox(width: 12),
+              Expanded(child: Text('Уведомления', style: Fonts.sans(15, color: c.ink))),
+              Text(() {
+                final on = notifySettings.where((x) => app.settings[x.$2] ?? false).length;
+                return on == 0 ? 'выключены' : on == notifySettings.length ? 'все включены' : '$on из ${notifySettings.length}';
+              }(), style: Fonts.sans(14, color: c.ink3)),
+              const SizedBox(width: 6),
+              Ic('chev', size: 18, color: c.ink3),
+            ]),
           ),
+        ),
       ]),
       const SecHead('Оформление'),
       Seg(items: themes, value: app.theme, onChanged: (v) => app.setPref('theme', v), margin: const EdgeInsets.only(bottom: 10)),

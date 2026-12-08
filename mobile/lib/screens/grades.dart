@@ -93,12 +93,7 @@ class _GradesScreenState extends State<GradesScreen> with SingleTickerProviderSt
         if (cur == null)
           Hint('Данных о сессиях пока нет.', pad: const EdgeInsets.fromLTRB(2, 0, 2, 6))
         else ...[
-          Seg(
-            items: [for (final t in tabs) ('${t.semester}', t.semester == now ? '${t.semester} · сейчас' : '${t.semester} сем.')],
-            value: '${cur.semester}',
-            onChanged: (v) { final to = tabs.indexWhere((t) => '${t.semester}' == v); _go(tabs[to].semester, (to - at).sign); },
-            margin: const EdgeInsets.only(bottom: 14),
-          ),
+          _SessionStrip(tabs: tabs, at: at, now: now, onPick: (to) { if (to != at) _go(tabs[to].semester, (to - at).sign); }),
           // лента семестра идёт за пальцем; при смене строки въезжают со стороны листания
           ValueListenableBuilder<double>(
             valueListenable: _off,
@@ -118,6 +113,70 @@ class _GradesScreenState extends State<GradesScreen> with SingleTickerProviderSt
         ],
       ]),
     );
+  }
+}
+
+/// Полоса сессий: «Зима 2026 ✓ · Лето 2026 ✓ · Зима · сейчас · Лето». Сданные — с галочкой, текущая — с точкой,
+/// будущая — пустым кружком; подсветка переезжает к выбранной (как в полосе дней «Пар»). Листать можно и свайпом.
+class _SessionStrip extends StatelessWidget {
+  const _SessionStrip({required this.tabs, required this.at, required this.now, required this.onPick});
+  final List<_Tab> tabs;
+  final int at, now;
+  final ValueChanged<int> onPick;
+
+  (String, String) _label(_Tab t) {
+    final title = t.past?.title ?? t.plan?.title ?? (t.semester.isOdd ? 'Зимняя сессия' : 'Летняя сессия');
+    final season = title.startsWith('Зим') ? 'Зима' : 'Лето';
+    final year = RegExp(r'\d{4}').firstMatch(title)?.group(0) ?? t.plan?.startsOn?.substring(0, 4);
+    return (season, year ?? '${t.semester} сем.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, motion = !MediaQuery.of(context).disableAnimations;
+    return LayoutBuilder(builder: (context, box) {
+      final cell = box.maxWidth / tabs.length;
+      return Container(
+        height: 62, margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(color: c.line, borderRadius: BorderRadius.circular(14)),
+        child: Stack(children: [
+          AnimatedPositioned(
+            duration: motion ? const Duration(milliseconds: 380) : Duration.zero,
+            curve: const Cubic(.3, 1.35, .5, 1),
+            left: at * cell + 3, width: cell - 6, top: 3, bottom: 3,
+            child: DecoratedBox(decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(11),
+                boxShadow: const [BoxShadow(color: Color(0x140B1B3A), blurRadius: 3, offset: Offset(0, 1))])),
+          ),
+          Row(children: [
+            for (final (i, t) in tabs.indexed) () {
+              final (season, sub) = _label(t);
+              final sel = i == at;
+              final past = t.semester < now, cur = t.semester == now;
+              return Expanded(
+                child: Press(
+                  scale: .95, label: '$season $sub',
+                  onTap: () { haptic(); onPick(i); },
+                  child: SizedBox(
+                    height: 62,
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (past) Ic('check', size: 13, color: c.ok)
+                        else Container(width: 7, height: 7, decoration: BoxDecoration(
+                            color: cur ? c.blue : const Color(0x00000000), shape: BoxShape.circle, border: Border.all(color: cur ? c.blue : c.ink3, width: 1.4))),
+                        const SizedBox(width: 5),
+                        Text(season, style: Fonts.sans(14, w: sel ? 700 : 500, color: sel ? c.ink : c.ink2)),
+                      ]),
+                      const SizedBox(height: 2),
+                      Text(cur ? 'сейчас' : sub, style: Fonts.sans(12, w: cur ? 600 : 400, color: cur ? c.accentText : c.ink3)),
+                    ]),
+                  ),
+                ),
+              );
+            }(),
+          ]),
+        ]),
+      );
+    });
   }
 }
 
