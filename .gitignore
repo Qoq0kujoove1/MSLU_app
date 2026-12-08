@@ -72,3 +72,22 @@ tmp/
 temp/
 *.tmp
 *.bak
+
+# Flutter
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+mobile/android/local.properties
+mobile/android/.gradle/
+
+# Стенд
+mslu_stand/backend/web/flutter/
+.pytest_cache/
+
+# Ключи
+*.pem
+*.p8
+*.p12
+*.jks
+*.keystore
