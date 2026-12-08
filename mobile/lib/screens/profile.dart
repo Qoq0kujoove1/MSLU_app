@@ -168,7 +168,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(me?.name ?? '', style: Fonts.serif(20, color: c.ink)),
-              Text('${me?.groupLine ?? ''}\n${me?.program ?? ''}', style: Fonts.sans(13.5, color: c.ink2, height: 1.35)),
+              Text('${me?.groupLine ?? ''}${me?.course != null ? ' из ${me!.coursesTotal}' : ''}\n${me?.program ?? ''}\n${me?.studyLine ?? ''}',
+                  style: Fonts.sans(13.5, color: c.ink2, height: 1.35)),
             ]),
           ),
         ]),
