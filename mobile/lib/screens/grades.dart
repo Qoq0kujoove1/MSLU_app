@@ -255,7 +255,7 @@ class _ExamCalendarState extends State<_ExamCalendar> with SingleTickerProviderS
                                 Text(sk >= 1 && sk <= total ? '$sk семестр${sk == now ? ' · сейчас' : ''}' : '', style: Fonts.sans(12.5, color: sk == now ? c.accentText : c.ink3)),
                               ]),
                             ),
-                            Text(done == n && n > 0 ? 'сдано $n' : plural(n, const ['экзамен', 'экзамена', 'экзаменов']),
+                            Text(done == n && n > 0 ? 'сдано $n' : plural(n, const ['предмет', 'предмета', 'предметов']),
                                 style: Fonts.sans(13, w: 600, color: done == n && n > 0 ? c.ok : c.ink2)),
                             if (sel) ...[const SizedBox(width: 8), Ic('check', size: 18, color: c.accentText)],
                           ]),

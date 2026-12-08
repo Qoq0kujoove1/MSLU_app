@@ -320,9 +320,9 @@ void main() {
     }
     final today = todayKey(), next = skip(addDays(today, 1), 1);
     expect(find.text(dayLabel(today)), findsOneWidget);
-    await swipe(-200); // влево — следующий день
+    await swipe(-320); // влево — следующий день
     expect(find.text(dayLabel(next)), findsOneWidget);
-    await swipe(200); // вправо — обратно
+    await swipe(320); // вправо — обратно
     expect(find.text(dayLabel(today)), findsOneWidget);
     await swipe(-40); // коротко — пружиной на место
     expect(find.text(dayLabel(today)), findsOneWidget);
@@ -331,9 +331,9 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     final m = monthIdx(today);
     expect(find.textContaining(monthsN[m]), findsOneWidget);
-    await swipe(-200);
+    await swipe(-320);
     expect(find.textContaining(monthsN[(m + 1) % 12]), findsOneWidget);
-    await swipe(200);
+    await swipe(320);
     expect(find.textContaining(monthsN[m]), findsOneWidget);
     await done(t, st);
   });
@@ -470,5 +470,25 @@ void main() {
     expect(find.textContaining('Академический отпуск до'), findsOneWidget);
     expect(find.text('Летняя сессия'), findsNothing);
     await done(t, st2);
+  });
+
+  testWidgets('«Пары»: начали листать вбок — список вверх-вниз не прокручивается', (t) async {
+    final (st, _) = await boot(t);
+    await signIn(t, st);
+    await t.tap(find.text('Пары'));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.text('Неделя'));
+    await t.pump(const Duration(milliseconds: 600));
+    final list = find.byType(Scrollable).first;
+    final pos = t.state<ScrollableState>(list).position;
+    expect(pos.maxScrollExtent, greaterThan(30), reason: 'прокрутить есть куда');
+    final y0 = pos.pixels;
+    final g = await t.startGesture(const Offset(300, 600));
+    for (var i = 0; i < 6; i++) { await g.moveBy(const Offset(-15, 0)); await t.pump(const Duration(milliseconds: 16)); } // вбок
+    for (var i = 0; i < 10; i++) { await g.moveBy(const Offset(0, -30)); await t.pump(const Duration(milliseconds: 16)); } // потом вверх
+    expect(pos.pixels, y0, reason: 'жест уже горизонтальный — прокрутки нет');
+    await g.up();
+    await t.pump(const Duration(milliseconds: 800));
+    await done(t, st);
   });
 }

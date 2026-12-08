@@ -322,7 +322,10 @@ class _Tasks extends StatelessWidget {
         if (active.isEmpty) HRow(icon: 'check', title: 'Все задания сделаны', sub: 'Новые появятся здесь', onTap: () => context.goTab('hw')),
         for (final h in active.take(3)) () {
           final (b, tone) = dueBadge(h.days);
-          return HRow(icon: 'task', tone: tone, title: h.subject, sub: h.text, badge: b, onTap: () => context.goTab('hw'));
+          final d = h.days;
+          // плитка — сколько осталось: число дней или «!» (сегодня, просрочено)
+          return HRow(icon: 'task', tone: tone, title: h.subject, sub: h.text, badge: b, onTap: () => context.goTab('hw'),
+              lead: d >= 999 ? null : d < 0 ? LeadTile(icon: 'alert', tone: tone) : LeadTile(big: d == 0 ? '!' : '$d', small: d == 0 ? 'сегодня' : plural(d, pDays).split(' ').last, tone: tone));
         }(),
       ]),
       if (active.length > 3) Padding(padding: const EdgeInsets.fromLTRB(2, 8, 2, 0), child: Text('и ещё ${plural(active.length - 3, pTasks)}', style: Fonts.sans(14, color: context.c.ink3))),
@@ -342,32 +345,63 @@ class _Exams extends StatelessWidget {
         if (app.exams.isEmpty) HRow(icon: 'chart', title: 'Экзамены не назначены', sub: 'Даты появятся, когда их утвердят', onTap: () => context.goTab('grades')),
         for (final e in app.exams.take(2)) () {
           final left = daysBetween(tk, dayKey(e.at));
-          return HRow(icon: 'chart', tone: left <= 14 ? 'bad' : 'warn', title: e.subject, sub: '${shortDate(dayKey(e.at))}, ${hm(e.at)}',
-              badge: left <= 0 ? 'сегодня' : 'через ${plural(left, pDays)}', badgeTone: left <= 14 ? 'bad' : '', onTap: () => context.goTab('grades'));
+          final k = dayKey(e.at);
+          // плитка — дата экзамена, как в «Оценках»; ближе двух недель — красная
+          return HRow(icon: 'chart', tone: left <= 14 ? 'bad' : '', title: e.subject, sub: '${ws[weekdayIdx(k)]}, ${hm(e.at)}${e.room.isNotEmpty ? ' · ауд. ${e.room}' : ''}',
+              badge: left <= 0 ? 'сегодня' : 'через ${plural(left, pDays)}', badgeTone: left <= 14 ? 'bad' : '', onTap: () => context.goTab('grades'),
+              lead: LeadTile(big: '${dayNum(k)}', small: monthsS[monthIdx(k)], tone: left <= 14 ? 'bad' : ''));
         }(),
       ]),
     ]);
   }
 }
 
-(String, String) dueBadge(int d) => d <= 0 ? ('сегодня', 'bad') : d == 1 ? ('завтра', 'bad') : ('через ${plural(d, pDays)}', d <= 3 ? 'warn' : '');
+(String, String) dueBadge(int d) => d < 0 ? ('просрочено', 'bad') : d == 0 ? ('сегодня', 'bad') : d == 1 ? ('завтра', 'bad') : ('через ${plural(d, pDays)}', d <= 3 ? 'warn' : '');
+
+/// Плитка-«число»: крупно — дни до срока или число месяца, мелко — подпись. Плотная заливка своего цвета
+/// и тонкая рамка, чтобы не сливаться с карточкой (особенно в тёмной теме).
+class LeadTile extends StatelessWidget {
+  const LeadTile({super.key, this.big = '', this.small = '', this.tone = '', this.icon});
+  final String big, small, tone;
+  /// Вместо числа — значок (например, просроченное задание: подпись «просрочено» и так справа).
+  final String? icon;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final col = tone == 'bad' ? c.bad : tone == 'warn' ? c.warn : c.blue;
+    return Container(
+      width: 46, height: 46,
+      decoration: BoxDecoration(
+        color: col.withValues(alpha: c.dark ? .2 : .13), borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: col.withValues(alpha: c.dark ? .45 : .3)),
+      ),
+      child: icon != null ? Center(child: Ic(icon!, size: 22, color: col)) : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(big, style: Fonts.serif(20, color: col, height: 1)),
+        const SizedBox(height: 1),
+        Text(small, maxLines: 1, style: Fonts.sans(9.5, w: 700, color: col, height: 1.1)),
+      ]),
+    );
+  }
+}
 
 class HRow extends StatelessWidget {
-  const HRow({super.key, required this.icon, required this.title, this.sub, this.badge, this.tone = '', String? badgeTone, this.onTap}) : badgeTone = badgeTone ?? tone;
+  const HRow({super.key, required this.icon, required this.title, this.sub, this.badge, this.tone = '', String? badgeTone, this.onTap, this.lead})
+      : badgeTone = badgeTone ?? tone;
   final String icon, title, tone, badgeTone;
   final String? sub, badge;
   final VoidCallback? onTap;
+  /// Плитка слева вместо значка: число дней, дата.
+  final Widget? lead;
   @override
   Widget build(BuildContext context) {
     final c = context.c;
     Color fg(String t) => t == 'bad' ? c.bad : t == 'warn' ? c.warn : c.blue;
-    Color bg(String t) => t == 'bad' ? c.badSoft : t == 'warn' ? c.warnSoft : c.blueSoft;
     return Press(
       scale: .975, onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(children: [
-          IconTile(icon, size: 38, bg: bg(tone), fg: fg(tone)),
+          lead ?? IconTile(icon, size: 42, bg: fg(tone).withValues(alpha: c.dark ? .2 : .13), fg: fg(tone)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
