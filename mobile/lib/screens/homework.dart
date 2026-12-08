@@ -55,8 +55,9 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
           scale: .94, label: 'Добавить задание', onTap: () => openAddHomework(context),
           child: Container(
             height: 52, padding: const EdgeInsets.fromLTRB(16, 0, 20, 0),
+            // тень только в тёмной теме: в светлой тёмная кнопка и так видна, а тень ложилась пятном на список
             decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(26),
-                boxShadow: const [BoxShadow(color: Color(0x990B1B3A), blurRadius: 24, spreadRadius: -8, offset: Offset(0, 10))]),
+                boxShadow: c.dark ? const [BoxShadow(color: Color(0x990B1B3A), blurRadius: 24, spreadRadius: -8, offset: Offset(0, 10))] : null),
             child: Row(mainAxisSize: MainAxisSize.min, children: [Ic('plus', color: c.paper), const SizedBox(width: 8), Text('Добавить', style: Fonts.sans(15, w: 600, color: c.paper))]),
           ),
         ),
