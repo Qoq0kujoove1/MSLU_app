@@ -1,4 +1,6 @@
 // Общие элементы интерфейса: иконка, нажатие с откликом, карточки, капсулы, переключатели.
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -6,6 +8,18 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/tokens.dart';
 
 void haptic() => HapticFeedback.selectionClick();
+
+/// Разобрать все иконки заранее, пока идёт заставка: иначе первый показ раздела или панели
+/// разбирает SVG прямо в кадре — на слабом телефоне это заметная заминка.
+Future<void> precacheIcons() async {
+  try {
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    for (final a in manifest.listAssets().where((a) => a.startsWith('assets/icons/') || a.startsWith('assets/app-icons/'))) {
+      final loader = SvgAssetLoader(a);
+      await svg.cache.putIfAbsent(loader.cacheKey(null), () => loader.loadBytes(null));
+    }
+  } catch (_) {} // не получилось — иконки разберутся при первом показе, как раньше
+}
 
 /// Иконка интерфейса из assets/icons (контур 24×24, красится в color).
 class Ic extends StatelessWidget {
@@ -39,11 +53,31 @@ class _PressState extends State<Press> {
   bool _down = false;
   DateTime _t0 = DateTime.now();
   Offset _p0 = Offset.zero;
+  Timer? _delay;
 
-  void _up() {
+  // Продавливание начинается через 70 мс: палец, положенный, чтобы прокрутить список, карточку не трогает
+  // (иначе вместе с прокруткой каждый кадр перерисовывалась ещё и её анимация). Короткое нажатие всё равно
+  // видно: отпустили раньше — продавливаемся сейчас и держим 140 мс.
+  void _press(Offset at) {
+    _p0 = at;
+    _delay?.cancel();
+    _delay = Timer(const Duration(milliseconds: 70), () { if (mounted) { _t0 = DateTime.now(); setState(() => _down = true); } });
+  }
+
+  void _cancel() { _delay?.cancel(); if (_down) _release(); }
+
+  void _tapUp() {
+    if (_delay?.isActive ?? false) { _delay!.cancel(); _t0 = DateTime.now(); setState(() => _down = true); }
+    _release();
+  }
+
+  void _release() {
     final left = T.pressMin - DateTime.now().difference(_t0);
     Future.delayed(left.isNegative ? Duration.zero : left, () { if (mounted) setState(() => _down = false); });
   }
+
+  @override
+  void dispose() { _delay?.cancel(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -56,20 +90,37 @@ class _PressState extends State<Press> {
     );
     if (!on) return w;
     w = Listener(
-      onPointerDown: (e) { _t0 = DateTime.now(); _p0 = e.position; setState(() => _down = true); },
-      onPointerMove: (e) { if (_down && (e.position - _p0).distance > 12) _up(); },
-      onPointerUp: (_) => _up(),
-      onPointerCancel: (_) => _up(),
+      onPointerDown: (e) => _press(e.position),
+      onPointerMove: (e) { if ((e.position - _p0).distance > 12) _cancel(); },
+      onPointerUp: (e) { if ((e.position - _p0).distance > 12) { _cancel(); } else { _tapUp(); } },
+      onPointerCancel: (_) => _cancel(),
       child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onTap, child: w),
     );
     return Semantics(button: true, label: widget.label, child: w);
   }
 }
 
+/// Проявление со сдвигом: прозрачность — слоем (FadeTransition), содержимое каждый кадр не перестраивается.
+class FadeSlide extends StatelessWidget {
+  const FadeSlide({super.key, required this.t, required this.from, required this.child});
+  final Animation<double> t;
+  /// Откуда въезжает, в пикселях.
+  final Offset from;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+        opacity: t,
+        child: AnimatedBuilder(animation: t, builder: (_, child) => Transform.translate(offset: from * (1 - t.value), child: child), child: child),
+      );
+}
+
 /// Белая карточка с тонкой рамкой.
 class CardBox extends StatelessWidget {
-  const CardBox({super.key, required this.child, this.pad = const EdgeInsets.all(16), this.radius = T.rLg, this.color, this.border, this.margin});
+  const CardBox({super.key, required this.child, this.pad = const EdgeInsets.all(16), this.radius = T.rLg, this.color, this.border, this.margin, this.clip = false});
   final Widget child;
+  /// Обрезать содержимое по скруглению — только если внутри есть цветные полосы до края (обрезка стоит
+  /// каждый кадр прокрутки, поэтому по умолчанию выключена).
+  final bool clip;
   final EdgeInsets pad;
   final EdgeInsetsGeometry? margin;
   final double radius;
@@ -80,7 +131,7 @@ class CardBox extends StatelessWidget {
         padding: pad,
         decoration: BoxDecoration(color: color ?? context.c.card, borderRadius: BorderRadius.circular(radius),
             border: Border.all(color: border ?? context.c.line)),
-        clipBehavior: Clip.antiAlias, // цветные полосы внутри (подсказка, план) не вылезают за скругление
+        clipBehavior: clip ? Clip.antiAlias : Clip.none,
         child: child,
       );
 }
@@ -97,7 +148,6 @@ class ListBox extends StatelessWidget {
     return Container(
       margin: margin,
       decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(radius), border: Border.all(color: c.line)),
-      clipBehavior: Clip.antiAlias,
       child: Column(children: [
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0) Container(height: 1, color: c.line),

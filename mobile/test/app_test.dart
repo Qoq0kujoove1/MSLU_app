@@ -6,9 +6,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mslu_app/core/perf.dart';
 import 'package:mslu_app/data/api.dart';
 import 'package:mslu_app/data/app_state.dart';
 import 'package:mslu_app/main.dart';
+import 'package:mslu_app/screens/home.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// «Сейчас» на сервере — четверг 19 ноября 2026, 14:50: идёт пара 14:30–15:50.
@@ -182,5 +184,40 @@ void main() {
     srv.expireNext = true;
     await Future.wait([api.get('/api/v1/me'), api.get('/api/v1/exams'), api.get('/api/v1/homework')]);
     expect(srv.refreshCalls, 1);
+  });
+
+  testWidgets('раздел не пересоздаётся при открытии и закрытии панели (прокрутка на месте)', (t) async {
+    final (st, _) = await boot(t);
+    await signIn(t, st);
+    final list = find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first;
+    final pos = t.state<ScrollableState>(list).position;
+    expect(pos.maxScrollExtent, greaterThan(40));
+    pos.jumpTo(40);
+    await t.pump();
+    const y = 40.0;
+    final el = t.element(find.byType(HomeScreen));
+    await t.tap(find.text('Стилистика'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Маршрут до корпуса'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Назад'));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect(find.text('Маршрут до корпуса'), findsNothing);
+    expect(identical(t.element(find.byType(HomeScreen)), el), isTrue, reason: 'тот же элемент — раздел не пересоздан');
+    expect(t.state<ScrollableState>(list).position.pixels, y);
+    await done(t, st);
+  });
+
+  testWidgets('экономная графика: меню без размытия, переключатель в профиле', (t) async {
+    final (st, _) = await boot(t);
+    await signIn(t, st);
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    Perf.choose('lite');
+    await t.pump();
+    expect(find.byType(BackdropFilter), findsNothing);
+    Perf.choose('');
+    await t.pump();
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    await done(t, st);
   });
 }

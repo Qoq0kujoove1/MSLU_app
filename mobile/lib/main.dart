@@ -7,10 +7,12 @@ import 'data/app_state.dart';
 import 'screens/gates.dart';
 import 'theme/tokens.dart';
 import 'ui/shell.dart';
+import 'ui/widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState()..start();
+  precacheIcons();
   runApp(MsluApp(state: state));
 }
 

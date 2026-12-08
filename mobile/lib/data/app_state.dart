@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/perf.dart';
 import '../core/time.dart';
 import 'api.dart';
 import 'models.dart';
@@ -55,13 +56,18 @@ class AppState extends ChangeNotifier {
 
   // ===== настройки устройства =====
   String pref(String k, [String d = '']) => _prefs?.getString('mslu-$k') ?? d;
-  Future<void> setPref(String k, String v) async { await _prefs?.setString('mslu-$k', v); notifyListeners(); }
+  Future<void> setPref(String k, String v) async {
+    await _prefs?.setString('mslu-$k', v);
+    if (k == 'fx') Perf.choose(v);
+    notifyListeners();
+  }
   String get theme => pref('theme', 'system');
   String get icon => pref('icon', 'classic');
 
   // ===== запуск и вход =====
   Future<void> start() async {
     _prefs ??= await SharedPreferences.getInstance();
+    await Perf.init(pref('fx'));
     var had = false;
     try { had = await api.restore(); } catch (_) {} // хранилище недоступно — просто экран входа, а не вечная заставка
     if (!had) { gate = Gate.login; notifyListeners(); return; }

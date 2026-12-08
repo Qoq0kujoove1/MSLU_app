@@ -5,6 +5,7 @@ import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
 
+import '../core/perf.dart';
 import '../core/time.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
@@ -87,7 +88,7 @@ class _ShellState extends State<Shell> {
                 base: Stack(children: [
                   Positioned.fill(child: _Tabs(ctl: tabsCtl)),
                   const Positioned(left: 0, right: 0, top: 0, child: _Banner()),
-                  Positioned(left: 0, right: 0, bottom: 0, child: _GlassNav(ctl: tabsCtl)),
+                  Positioned(left: 0, right: 0, bottom: 0, child: RepaintBoundary(child: _GlassNav(ctl: tabsCtl))),
                 ]),
               ),
               _PushBanner(note: app.push),
@@ -136,19 +137,31 @@ class _SlideInState extends State<_SlideIn> with SingleTickerProviderStateMixin 
     if (MediaQuery.of(context).disableAnimations) { _a.value = 1; } else if (_a.value == 0 && !_a.isAnimating) { _a.forward(); }
   }
   @override
-  void dispose() { _a.dispose(); super.dispose(); }
+  void dispose() { _t.dispose(); _a.dispose(); super.dispose(); }
+  late final _t = CurvedAnimation(parent: _a, curve: T.ease);
+  // FadeTransition и SlideTransition меняют только слой — содержимое раздела не перестраивается каждый кадр
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _a,
-        builder: (_, child) {
-          final t = T.ease.transform(_a.value);
-          return Opacity(opacity: t, child: Transform.translate(offset: Offset(widget.dir * 24 * (1 - t), 0), child: child));
-        },
-        child: widget.child,
+  Widget build(BuildContext context) => FadeTransition(
+        opacity: _t,
+        child: SlideTransition(
+          position: Tween(begin: Offset(widget.dir * 24 / MediaQuery.sizeOf(context).width, 0), end: Offset.zero).animate(_t),
+          child: widget.child,
+        ),
       );
 }
 
 /// Общая обёртка раздела: отступы, прокрутка под меню, «потянуть — обновить».
+/// Идёт ли прокрутка: на это время замирают необязательные анимации (пульс «Идёт сейчас»).
+/// «Закончилась» — через 0,5 с после последнего движения: колесо мыши и короткие жесты дают пачку
+/// мелких начал и концов прокрутки, и без задержки анимация запускалась бы снова между ними.
+final scrolling = ValueNotifier(false);
+Timer? _scrollIdle;
+void _scrolled() {
+  scrolling.value = true;
+  _scrollIdle?.cancel();
+  _scrollIdle = Timer(const Duration(milliseconds: 500), () => scrolling.value = false);
+}
+
 class ScreenScroll extends StatelessWidget {
   const ScreenScroll({super.key, required this.children, this.fab});
   final List<Widget> children;
@@ -159,10 +172,16 @@ class ScreenScroll extends StatelessWidget {
     final banner = context.app.bannerText != null ? 30.0 : 0.0;
     return Stack(children: [
       PullToRefresh(
-        child: ListView(
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (n is ScrollUpdateNotification || n is OverscrollNotification) _scrolled();
+            return false;
+          },
+          child: ListView(
           physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
           padding: EdgeInsets.fromLTRB(T.screenX, pad.top + 4 + banner, T.screenX, navGap(context) + 84),
           children: children,
+        ),
         ),
       ),
       if (fab != null) Positioned(right: 20, bottom: navGap(context) + 78, child: fab!),
@@ -322,7 +341,9 @@ class _GlassNavState extends State<_GlassNav> with SingleTickerProviderStateMixi
   double _currentPos() => _from + (_to - _from) * const Cubic(.25, .8, .25, 1).transform(_pill.value);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(valueListenable: Perf.lite, builder: (context, lite, _) => _nav(context, lite));
+
+  Widget _nav(BuildContext context, bool lite) {
     final c = context.c;
     final w = MediaQuery.sizeOf(context).width - 20, inner = w - 10, cell = inner / tabs.length;
     return Padding(
@@ -348,15 +369,15 @@ class _GlassNavState extends State<_GlassNav> with SingleTickerProviderStateMixi
         onPointerCancel: (_) => setState(() { _x0 = null; _lensX = null; _hover = null; }),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(32),
-          child: BackdropFilter(
-            filter: ImageFilter.compose(
-                outer: ImageFilter.blur(sigmaX: 24, sigmaY: 24), inner: ColorFilter.matrix(_saturate(c.dark ? 1.7 : 1.9))),
-            child: CustomPaint(
+          child: _glass(
+            lite,
+            CustomPaint(
               foregroundPainter: _Rim(c.dark),
               child: Container(
                 height: 64,
                 padding: const EdgeInsets.all(5),
-                color: c.card.withValues(alpha: c.dark ? .60 : .52),
+                // экономно: без размытия, почти непрозрачная заливка — меню читается и без стекла
+                color: c.card.withValues(alpha: lite ? .96 : (c.dark ? .60 : .52)),
                 child: Stack(children: [
                   AnimatedBuilder(
                     animation: _pill,
@@ -421,6 +442,16 @@ class _GlassNavState extends State<_GlassNav> with SingleTickerProviderStateMixi
     );
   }
 
+  /// Размытие того, что под меню, — самое дорогое в кадре прокрутки: на слабом телефоне его нет.
+  Widget _glass(bool lite, Widget child) {
+    if (lite) return child;
+    final c = context.c;
+    return BackdropFilter(
+      filter: ImageFilter.compose(outer: ImageFilter.blur(sigmaX: 24, sigmaY: 24), inner: ColorFilter.matrix(_saturate(c.dark ? 1.7 : 1.9))),
+      child: child,
+    );
+  }
+
   static List<double> _saturate(double s) {
     const r = .2126, g = .7152, b = .0722;
     final i = 1 - s;
@@ -461,6 +492,8 @@ class _PushBannerState extends State<_PushBanner> {
   bool _on = false;
   @override
   void initState() { super.initState(); widget.note.addListener(_show); }
+  // уехал за край — убрать совсем: иначе он с тяжёлой тенью рисовался бы каждый кадр за экраном
+  void _gone() { if (!_on && mounted) setState(() => _n = null); }
   @override
   void dispose() { widget.note.removeListener(_show); _t?.cancel(); super.dispose(); }
   void _show() {
@@ -477,6 +510,7 @@ class _PushBannerState extends State<_PushBanner> {
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 400), curve: T.ease,
       left: 10, right: 10, top: _on ? MediaQuery.paddingOf(context).top + 8 : -160,
+      onEnd: _gone,
       child: n == null
           ? const SizedBox.shrink()
           : Press(
