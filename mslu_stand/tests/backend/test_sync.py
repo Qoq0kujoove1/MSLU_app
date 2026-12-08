@@ -1,4 +1,4 @@
-"""Sync worker: сценарии из CLAUDE.md, раздел «Расписание и синхронизация»."""
+"""Sync worker: сценарии синхронизации расписания (docs/architecture.md)."""
 import datetime as dt
 
 from app import sync

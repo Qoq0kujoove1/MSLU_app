@@ -34,5 +34,5 @@
 Источник — `ICONS` в `design/index.html` (SVG). Для магазинов нужны PNG 1024 каждого варианта: на iOS — `setAlternateIconName`, на Android — `activity-alias`.
 
 ## Где применено
-Прототип (`design/index.html`: иконка вкладки, экран входа, заставка), презентация (`design/slides.html`, `slides.pdf`, `img/slides`), иконка для iPhone.
+Прототип (`design/index.html`: иконка вкладки, экран входа, заставка), иконка для iPhone.
 Старые слайды `img/Frame 23–34.png` остались со старым знаком (архив).

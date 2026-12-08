@@ -1,4 +1,4 @@
-"""Sync worker как отдельный сервис и устойчивость (этап 3, docs/review-answers.md, разделы 6–9)."""
+"""Sync worker как отдельный сервис и устойчивость (этап 3)."""
 import datetime as dt
 import threading
 import time

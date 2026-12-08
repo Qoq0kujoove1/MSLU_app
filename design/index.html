@@ -887,7 +887,7 @@ let NTF=[
  {g:'Вчера',i:'swap',c:'--sem',t:'Перенос экзамена',d:'Информационные технологии: теперь 26 июня',h:'11:32'}
 ];
 let CERTS=[{t:'По месту требования',d:'02.03',n:1,to:'ООО «Лингва»'}];
-/* Пароль меняется только на сайте МГЛУ: приложение в AD не пишет (docs/review-answers.md, раздел 1).
+/* Пароль меняется только на сайте МГЛУ: приложение в AD не пишет.
    Адрес страницы уточнить у ИТ МГЛУ. */
 const MSLU_PASSWORD_URL='https://lk.mslu.example/password';
 let contacts={phone:'+7 916 000-00-00',mail:'anna.smirnova@mslu.example'};
@@ -1402,7 +1402,7 @@ function bindMap(d){
 
 /* ===== Справка, новое ДЗ ===== */
 /* Справка — только заказ: вид, куда, сколько экземпляров. Статуса и PDF в приложении нет,
-   справку готовит и выдаёт МГЛУ (docs/review-answers.md, раздел 3). */
+   справку готовит и выдаёт МГЛУ. */
 const CERT_KINDS=['По месту требования','В военкомат','Для стипендии'];
 const certForm=(p,n)=>`<div class="card pad"><h3 class="ph">Новая справка</h3><div class="chips" id="cp">${CERT_KINDS.map(x=>`<button class="pick" aria-pressed="${x===p}" data-p="${x}">${x}</button>`).join('')}</div>
  <label class="fld"><span>Куда (необязательно)</span><input id="cTo" maxlength="200" placeholder="Например, по месту работы"></label>
