@@ -1,4 +1,4 @@
-"""Производительность и push (этап 4, docs/review-answers.md, разделы 8 и 10).
+"""Производительность и push (этап 4).
 
 Провайдеры (FCM, APNs, Web Push) проверяются без сети: HTTP подменён
 (httpx.MockTransport и поддельная сессия requests). Живые FCM/APNs не вызывались.

@@ -1,5 +1,5 @@
 -- MSLU App: миграция v3. Выравнивает схему с docs/architecture.md (раздел 2)
--- и docs/data-and-integration.md. Запускать поверх init.sql и migration_v2.sql.
+-- Запускать поверх init.sql и migration_v2.sql.
 -- Только добавляет: ни одна таблица и ни одно поле из v1/v2 не удаляются.
 -- Скрипт идемпотентен, его можно запускать повторно.
 BEGIN;

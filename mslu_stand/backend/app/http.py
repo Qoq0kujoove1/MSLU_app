@@ -48,7 +48,7 @@ def endpoint(fn, db=None):
     соединение из пула базы держится на всё время запроса (db.session()).
     Ошибки отдаются в одном формате: {"error": {"code", "message"}}. Перегрузка
     или таймаут базы — 503 с Retry-After: телефон покажет данные из памяти и
-    повторит запрос (docs/review-answers.md, раздел 7).
+    повторит запрос.
     Тело — JSON не больше MAX_JSON_BODY; у fn.raw_body = N тело — байты не больше N.
     """
     raw_limit = getattr(fn, "raw_body", None)

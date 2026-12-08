@@ -1,4 +1,4 @@
-"""Генератор данных для нагрузочного теста (docs/review-answers.md, раздел 10).
+"""Генератор данных для нагрузочного теста.
 
     python -m app.loadgen key  /load/data/jwt.pem                 # ключ подписи токенов (до запуска API)
     python -m app.loadgen data --students 10000 --groups 500 --tokens /load/data/tokens.json

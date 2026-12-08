@@ -32,7 +32,7 @@ def _f(name, default):
 # Процессов API (uvicorn --workers, Dockerfile): по одному на ядро.
 API_WORKERS = int(os.environ.get("MSLU_API_WORKERS", "1"))
 
-# Наша база (docs/review-answers.md, раздел 7). Секунды.
+# Наша база. Секунды.
 DB_POOL_MAX = int(os.environ.get("MSLU_DB_POOL_MAX", "10"))   # соединений у одного процесса API
 DB_POOL_TIMEOUT = _f("MSLU_DB_POOL_TIMEOUT", "2")             # ждать свободное соединение
 API_STATEMENT_TIMEOUT = _f("MSLU_API_STATEMENT_TIMEOUT", "3")
@@ -99,7 +99,7 @@ def duration(value):
     return int(value)
 
 
-# Токены (docs/review-answers.md, раздел 2): доступ 8 часов, продление до 30 дней.
+# Токены: доступ 8 часов, продление до 30 дней.
 ACCESS_TTL = duration(os.environ.get("MSLU_ACCESS_TTL", "8h"))
 REFRESH_TTL = duration(os.environ.get("MSLU_REFRESH_TTL", "30d"))
 JWT_ISSUER = "mslu-app"
