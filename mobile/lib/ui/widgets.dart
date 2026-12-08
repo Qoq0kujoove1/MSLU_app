@@ -172,7 +172,7 @@ class Chip2 extends StatelessWidget {
       decoration: BoxDecoration(color: bg ?? c.card, borderRadius: BorderRadius.circular(999), border: Border.all(color: border ?? c.line)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Ic(icon!, size: 15, color: color ?? c.ink2), const SizedBox(width: 6)],
-        Text(text, style: Fonts.sans(13, w: 500, color: color ?? c.ink2)),
+        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: Fonts.sans(13, w: 500, color: color ?? c.ink2))),
       ]),
     );
     return onTap == null ? w : Press(onTap: onTap, child: w);
