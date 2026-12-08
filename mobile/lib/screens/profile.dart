@@ -1,6 +1,7 @@
 // «Профиль»: карта, справка, контакты, уведомления, оформление, безопасность (раздел 10).
 import 'package:flutter/material.dart' show Material, MaterialType, TextField, InputDecoration;
 import 'package:flutter/widgets.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/perf.dart';
@@ -19,20 +20,53 @@ const msluPasswordUrl = 'https://lk.mslu.example/password';
 const notifySettings = [('Замены и отмены', 'schedule_changes'), ('Новые оценки', 'new_grades'), ('Дедлайны ДЗ', 'homework_updates'), ('Объявления', 'announcements')];
 const themes = [('system', 'Как в системе'), ('light', 'Светлая'), ('dark', 'Тёмная')];
 
-/// Аватар: буква на выбранном цвете (цвет хранится на устройстве).
-/// Фото с сервера (/api/v1/me/avatar) и его загрузка — следующий этап (нужен выбор фото из галереи).
+/// Стикеры на аватарку — флаги: страны языков, которые изучают в МГЛУ, и Россия.
+const stickers = [
+  ('🇷🇺', 'Россия'), ('🇬🇧', 'Великобритания'), ('🇺🇸', 'США'), ('🇩🇪', 'Германия'), ('🇫🇷', 'Франция'),
+  ('🇪🇸', 'Испания'), ('🇮🇹', 'Италия'), ('🇵🇹', 'Португалия'), ('🇧🇷', 'Бразилия'), ('🇲🇽', 'Мексика'),
+  ('🇨🇳', 'Китай'), ('🇯🇵', 'Япония'), ('🇰🇷', 'Корея'), ('🇮🇳', 'Индия'), ('🇻🇳', 'Вьетнам'),
+  ('🇦🇪', 'ОАЭ (арабский)'), ('🇹🇷', 'Турция'), ('🇮🇷', 'Иран (персидский)'), ('🇬🇷', 'Греция'), ('🇳🇱', 'Нидерланды'),
+  ('🇵🇱', 'Польша'), ('🇨🇿', 'Чехия'), ('🇷🇸', 'Сербия'), ('🇫🇮', 'Финляндия'), ('🇸🇪', 'Швеция'),
+  ('🇳🇴', 'Норвегия'), ('🇰🇿', 'Казахстан'), ('🇺🇿', 'Узбекистан'), ('🇦🇲', 'Армения'),
+];
+
+/// Аватар: своё фото (с сервера) или буква на выбранном цвете; стикер — значком в правом нижнем углу.
+/// Цвет и стикер хранятся на устройстве, фото — на сервере.
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, this.size = 44});
+  const Avatar({super.key, this.size = 44, this.sticker = true});
   final double size;
+  final bool sticker;
   @override
   Widget build(BuildContext context) {
-    final app = context.app;
+    final app = context.app, c = context.c;
     final idx = int.tryParse(app.pref('avatar-c', '0')) ?? 0;
     final letter = (app.me?.name.isNotEmpty ?? false) ? app.me!.name[0] : '?';
-    return Container(
+    // показываем только флаги из списка: стикеры прошлой версии (эмодзи) больше не выводятся
+    final st = sticker && stickers.any((x) => x.$1 == app.pref('sticker')) ? app.pref('sticker') : '';
+    final photo = app.avatar;
+    final face = Container(
       width: size, height: size, alignment: Alignment.center,
-      decoration: BoxDecoration(color: idx == 0 ? context.c.blue : AppColors.avatar[idx.clamp(0, 5)], shape: BoxShape.circle),
-      child: Text(letter, style: Fonts.serif(size * .4, color: const Color(0xFFFFFFFF))),
+      decoration: BoxDecoration(
+        color: idx == 0 ? c.blue : AppColors.avatar[idx.clamp(0, 5)], shape: BoxShape.circle,
+        image: photo == null ? null : DecorationImage(image: MemoryImage(photo), fit: BoxFit.cover),
+      ),
+      child: photo == null ? Text(letter, style: Fonts.serif(size * .4, color: const Color(0xFFFFFFFF))) : null,
+    );
+    if (st.isEmpty) return face;
+    final s = size * .42;
+    return SizedBox(
+      width: size, height: size,
+      child: Stack(clipBehavior: Clip.none, children: [
+        face,
+        Positioned(
+          right: -size * .04, bottom: -size * .04,
+          child: Container(
+            width: s, height: s, alignment: Alignment.center,
+            decoration: BoxDecoration(color: c.card, shape: BoxShape.circle, border: Border.all(color: c.paper, width: size > 60 ? 3 : 1.5)),
+            child: Text(st, style: TextStyle(fontSize: s * .6, height: 1.1)),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -317,28 +351,109 @@ void openIcons(BuildContext context) {
 }
 
 /// Аватар: цвет буквы. Фото — следующий этап.
-void openAvatar(BuildContext context) {
-  context.panels.open('Фото профиля', (context) {
-    final app = context.app, c = context.c, cur = int.tryParse(app.pref('avatar-c', '0')) ?? 0;
+void openAvatar(BuildContext context) => context.panels.open('Фото профиля', (_) => const _AvatarPanel());
+
+class _AvatarPanel extends StatefulWidget {
+  const _AvatarPanel();
+  @override
+  State<_AvatarPanel> createState() => _AvatarPanelState();
+}
+
+class _AvatarPanelState extends State<_AvatarPanel> {
+  bool busy = false;
+
+  Future<void> _pick(ImageSource src) async {
+    final app = context.appRead;
+    final XFile? f;
+    try {
+      // 1024 px и сжатие — фото уходит быстро и укладывается в лимит сервера (512 КБ); квадрат сервер вырежет сам
+      f = await ImagePicker().pickImage(source: src, maxWidth: 1024, maxHeight: 1024, imageQuality: 82, requestFullMetadata: false);
+    } catch (_) {
+      app.say(src == ImageSource.camera ? 'Нет доступа к камере' : 'Не получилось открыть галерею');
+      return;
+    }
+    if (f == null) return; // передумали
+    setState(() => busy = true);
+    final err = await app.setAvatar(await f.readAsBytes());
+    if (!mounted) return;
+    setState(() => busy = false);
+    app.say(err ?? 'Фото обновлено');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app, c = context.c, cur = int.tryParse(app.pref('avatar-c', '0')) ?? 0, st = app.pref('sticker');
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
       const SizedBox(height: 6),
-      const Center(child: Avatar(size: 132)),
+      Center(child: Stack(alignment: Alignment.center, children: [
+        const Avatar(size: 132),
+        if (busy) Container(width: 132, height: 132, decoration: const BoxDecoration(color: Color(0x66000000), shape: BoxShape.circle),
+            child: const Center(child: Spinner(color: Color(0xFFFFFFFF), size: 28))),
+      ])),
       const SizedBox(height: 18),
-      Center(child: Text('Цвет с буквой', style: Fonts.sans(17, w: 600, color: c.ink))),
-      const SizedBox(height: 12),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        for (var i = 0; i < AppColors.avatar.length; i++)
-          Press(
-            label: 'Цвет аватара',
-            onTap: () { haptic(); app.setPref('avatar-c', '$i'); },
-            child: Container(
-              width: 36, height: 36, margin: const EdgeInsets.symmetric(horizontal: 5),
-              decoration: BoxDecoration(color: AppColors.avatar[i], shape: BoxShape.circle, border: Border.all(color: c.paper, width: 3),
-                  boxShadow: [BoxShadow(color: i == cur ? c.ink : c.line, spreadRadius: i == cur ? 2 : 1)]),
-            ),
-          ),
+      Row(children: [
+        Expanded(child: Btn('Из галереи', icon: 'image', small: true, onTap: busy ? null : () => _pick(ImageSource.gallery))),
+        const SizedBox(width: 8),
+        Expanded(child: Btn('Снять фото', icon: 'camera', small: true, ghost: true, onTap: busy ? null : () => _pick(ImageSource.camera))),
       ]),
-      Hint('Своё фото можно будет выбрать в следующей версии.', center: true, pad: const EdgeInsets.only(top: 18)),
+      if (app.avatar != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Center(child: Press(
+            onTap: () async { final e = await app.dropAvatar(); app.say(e ?? 'Фото удалено — снова буква'); },
+            child: Padding(padding: const EdgeInsets.all(8), child: Text('Убрать фото', style: Fonts.sans(14.5, w: 600, color: c.bad))),
+          )),
+        ),
+      const SecHead('Флаг на аватарку'),
+      GridView.count(
+        crossAxisCount: 5, shrinkWrap: true, padding: EdgeInsets.zero, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 8, crossAxisSpacing: 8,
+        children: [
+          _StickerCell(on: st.isEmpty, label: 'Без флага', onTap: () => app.setPref('sticker', ''), child: Ic('off', size: 22, color: c.ink3)),
+          for (final (e, name) in stickers)
+            _StickerCell(on: st == e, label: name, onTap: () => app.setPref('sticker', e), child: Text(e, style: const TextStyle(fontSize: 26, height: 1.1))),
+        ],
+      ),
+      if (app.avatar == null) ...[
+        const SecHead('Цвет с буквой'),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < AppColors.avatar.length; i++)
+            Press(
+              label: 'Цвет аватара',
+              onTap: () { haptic(); app.setPref('avatar-c', '$i'); },
+              child: Container(
+                width: 36, height: 36, margin: const EdgeInsets.symmetric(horizontal: 5),
+                decoration: BoxDecoration(color: i == 0 ? c.blue : AppColors.avatar[i], shape: BoxShape.circle, border: Border.all(color: c.paper, width: 3),
+                    boxShadow: [BoxShadow(color: i == cur ? c.ink : c.line, spreadRadius: i == cur ? 2 : 1)]),
+              ),
+            ),
+        ]),
+      ],
+      Hint('Фото видите только вы. Флаг и цвет хранятся на этом телефоне.', center: true, pad: const EdgeInsets.only(top: 18)),
     ]);
-  });
+  }
+}
+
+class _StickerCell extends StatelessWidget {
+  const _StickerCell({required this.on, required this.label, required this.onTap, required this.child});
+  final bool on;
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Press(
+      scale: .9, label: label,
+      onTap: () { haptic(); onTap(); },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? c.blueSoft : c.card, borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: on ? c.blue : c.line, width: on ? 2 : 1),
+        ),
+        child: child,
+      ),
+    );
+  }
 }
