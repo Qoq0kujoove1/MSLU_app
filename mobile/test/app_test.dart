@@ -1,5 +1,6 @@
 // Проверки приложения на поддельном сервере (ответы — в формате API стенда).
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -13,6 +14,7 @@ import 'package:mslu_app/data/app_state.dart';
 import 'package:mslu_app/data/biometric.dart';
 import 'package:mslu_app/main.dart';
 import 'package:mslu_app/screens/home.dart';
+import 'package:mslu_app/screens/profile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// «Сейчас» на сервере — четверг 19 ноября 2026, 14:50: идёт пара 14:30–15:50.
@@ -22,6 +24,7 @@ class FakeServer {
   int refreshCalls = 0;
   bool expireNext = false;
   final calls = <String>[];
+  List<int>? photo;
 
   Map<String, dynamic> l(String id, String s, String e, String subj, {String b = 'Остоженка 36', String r = '403'}) => {
         'id': id, 'starts_at': '2026-11-19T$s:00+03:00', 'ends_at': '2026-11-19T$e:00+03:00', 'subject': subj, 'kind': 'seminar',
@@ -36,6 +39,11 @@ class FakeServer {
       final b = jsonDecode(q.body);
       if (b['password'] != 'mslu2026') return j({'error': {'code': 'INVALID_CREDENTIALS', 'message': 'Неверный логин или пароль. Проверьте раскладку и Caps Lock.'}}, 401);
       return j({'access_token': 'a1', 'refresh_token': 'r1', 'expires_in': 28800});
+    }
+    if (p == '/api/v1/me/avatar') {
+      if (q.method == 'PUT') { photo = q.bodyBytes; return j({'bytes': photo!.length}); }
+      if (q.method == 'DELETE') { photo = null; return j({'deleted': true}); }
+      return photo == null ? j({'error': {'code': 'NO_AVATAR', 'message': 'нет'}}, 404) : http.Response.bytes(photo!, 200, headers: {'content-type': 'image/jpeg'});
     }
     if (p == '/api/v1/auth/refresh') { refreshCalls++; return j({'access_token': 'a2', 'refresh_token': 'r2'}); }
     if (expireNext && q.headers['authorization'] == 'Bearer a1') {
@@ -55,6 +63,15 @@ class FakeServer {
         ]}),
       '/api/v1/homework' => j({'items': [{'id': 'note:1', 'subject': 'Философия', 'text': 'Реферат', 'due_at': '2026-11-20T23:59:00+03:00', 'author': 'Для себя', 'done': false}]}),
       '/api/v1/documents' => j({'items': []}),
+      '/api/v1/grades/plan' => j({'current_semester': 5, 'sessions': [
+          {'semester': 5, 'title': 'Зимняя сессия', 'session_starts_on': '2027-01-09', 'session_ends_on': '2027-01-31', 'items': [
+            {'subject': 'Философия', 'control': 'exam', 'starts_at': '2027-01-12T10:00:00+03:00', 'building': 'Остоженка 36', 'room': '110'},
+            {'subject': 'Стилистика', 'control': 'coursework', 'starts_at': null},
+          ]},
+          {'semester': 6, 'title': 'Летняя сессия', 'session_starts_on': null, 'session_ends_on': null, 'items': [
+            {'subject': 'Теория перевода', 'control': 'graded_credit', 'starts_at': null},
+          ]},
+        ]}),
       '/api/v1/settings/notifications' => j({'schedule_changes': true, 'new_grades': true, 'homework_updates': true, 'announcements': false}),
       _ => j({'error': {'code': 'NOT_FOUND', 'message': 'нет'}}, 404),
     };
@@ -317,7 +334,7 @@ void main() {
     await done(t, st);
   });
 
-  testWidgets('«Оценки»: прошлые сессии листаются пальцем, как дни', (t) async {
+  testWidgets('«Оценки»: семестры лентой — план с датами, следующий без дат, прошлые итоги; листание пальцем', (t) async {
     final (st, _) = await boot(t);
     await signIn(t, st);
     await t.tap(find.text('Оценки').last);
@@ -327,16 +344,57 @@ void main() {
       for (var i = 0; i < 12; i++) { await g.moveBy(Offset(dx / 12, 0)); await t.pump(const Duration(milliseconds: 16)); }
       await g.up();
       await t.pump(const Duration(milliseconds: 300));
-      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 800));
     }
+    // по умолчанию — текущий семестр: даты сессии, счётчики, экзамен с датой и курсовая без даты
+    expect(find.text('Зимняя сессия'), findsOneWidget);
+    expect(find.text('Философия'), findsOneWidget);
+    expect(find.text('Курсовая'), findsOneWidget);
+    expect(find.text('сдаётся до сессии'), findsOneWidget);
+    expect(find.text('1 экзамен'), findsOneWidget);
+    await swipe(-200); // влево — следующий семестр: даты позже
+    expect(find.text('Теория перевода'), findsOneWidget);
+    expect(find.text('Даты сессии появятся позже'), findsOneWidget);
+    await swipe(-200); // дальше некуда
+    expect(find.text('Теория перевода'), findsOneWidget);
+    await swipe(200); await swipe(200); // вправо — прошлый семестр (итоги)
     expect(find.text('Лексикология'), findsOneWidget);
-    await swipe(-200); // влево — следующая вкладка (3 семестр)
+    expect(find.text('сдано 1 из 1'), findsOneWidget);
+    await swipe(200);
     expect(find.text('Фонетика'), findsOneWidget);
-    expect(find.text('Лексикология'), findsNothing);
-    await swipe(-200); // дальше некуда — остаёмся
-    expect(find.text('Фонетика'), findsOneWidget);
-    await swipe(200); // вправо — обратно
-    expect(find.text('Лексикология'), findsOneWidget);
+    await done(t, st);
+  });
+
+  testWidgets('аватар: стикер выбирается и виден на аватарке; фото — кнопками галереи и камеры', (t) async {
+    final (st, _) = await boot(t);
+    await signIn(t, st);
+    await t.tap(find.text('Профиль'));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.byType(Avatar).first);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Из галереи'), findsOneWidget);
+    expect(find.text('Снять фото'), findsOneWidget);
+    expect(find.text('Убрать фото'), findsNothing, reason: 'фото не загружено');
+    await t.tap(find.text('🇫🇷'));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(st.pref('sticker'), '🇫🇷');
+    expect(find.text('🇫🇷'), findsNWidgets(2), reason: 'в сетке и на аватарке');
+    await t.tap(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Без флага'));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(st.pref('sticker'), '');
+    await done(t, st);
+  });
+
+  testWidgets('фото профиля: загрузка на сервер и удаление', (t) async {
+    final (st, srv) = await boot(t);
+    await signIn(t, st);
+    expect(st.avatar, isNull);
+    final jpeg = Uint8List.fromList(List.generate(300, (i) => i % 256));
+    expect(await t.runAsync(() => st.setAvatar(jpeg)), isNull);
+    expect(srv.photo, jpeg, reason: 'байты ушли на сервер как есть');
+    expect(st.avatar, jpeg);
+    expect(await t.runAsync(() => st.dropAvatar()), isNull);
+    expect(st.avatar, isNull);
     await done(t, st);
   });
 }
