@@ -1,0 +1,36 @@
+name: mslu_app
+description: MSLU App — приложение студента МГЛУ (расписание, оценки, ДЗ, справки, карта корпусов).
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+# Зависимостей немного и все — официальные или самые распространённые пакеты:
+# сеть, SVG-иконки, настройки устройства, защищённое хранилище токена, открытие навигатора и ссылок.
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  flutter_svg: ^2.0.10
+  shared_preferences: ^2.3.2
+  flutter_secure_storage: ^9.2.2
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: false
+  assets:
+    - assets/icons/
+    - assets/app-icons/
+  fonts:
+    - family: Golos
+      fonts:
+        - asset: assets/fonts/golos.ttf
+    - family: SourceSerif
+      fonts:
+        - asset: assets/fonts/serif.ttf
