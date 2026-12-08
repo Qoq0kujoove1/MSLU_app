@@ -2,23 +2,31 @@
 // Один ChangeNotifier на всё приложение — команде проще, чем набор провайдеров (MVP).
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/perf.dart';
 import '../core/time.dart';
 import 'api.dart';
+import 'biometric.dart';
 import 'models.dart';
 
 /// Какой экран показан поверх приложения (docs/app-spec.md, раздел 15).
-enum Gate { splash, login, loading, app, offline, server, session, disabled }
+enum Gate { splash, login, locked, loading, app, offline, server, session, disabled }
 
 class AppState extends ChangeNotifier {
-  AppState({Api? api, SharedPreferences? prefs, this.pollEvery = const Duration(seconds: 30)})
+  AppState({Api? api, SharedPreferences? prefs, this.pollEvery = const Duration(seconds: 30), this.bio = const Biometric()})
       : api = api ?? Api(),
         _prefs = prefs;
 
   final Api api;
+  final Biometric bio;
+  /// Чем можно входить на этом устройстве ('face' / 'finger'), null — биометрии нет.
+  String? bioKind;
+  bool get bioOn => bioKind != null && pref('bio') == '1';
+  AppLifecycleListener? _life;
+  DateTime? _hiddenAt;
   final Duration pollEvery;
   SharedPreferences? _prefs;
   Timer? _timer;
@@ -68,13 +76,42 @@ class AppState extends ChangeNotifier {
   Future<void> start() async {
     _prefs ??= await SharedPreferences.getInstance();
     await Perf.init(pref('fx'));
+    bioKind = await bio.kind();
+    _life ??= AppLifecycleListener(onHide: () => _hiddenAt = DateTime.now(), onShow: _lockIfAway);
     var had = false;
     try { had = await api.restore(); } catch (_) {} // хранилище недоступно — просто экран входа, а не вечная заставка
     if (!had) { gate = Gate.login; notifyListeners(); return; }
+    if (bioOn) { gate = Gate.locked; notifyListeners(); return; } // сессия есть, но сначала отпечаток / Face ID
     gate = Gate.loading;
     notifyListeners();
     await refresh();
     _timer = Timer.periodic(pollEvery, (_) => refresh());
+  }
+
+  // ===== биометрия =====
+  /// Свернули больше чем на 5 минут — при возвращении снова спросить биометрию.
+  static const lockAfter = Duration(minutes: 5);
+  void _lockIfAway() {
+    final away = _hiddenAt == null ? Duration.zero : DateTime.now().difference(_hiddenAt!);
+    if (gate == Gate.app && bioOn && away >= lockAfter) { _timer?.cancel(); gate = Gate.locked; notifyListeners(); }
+  }
+
+  /// Разблокировать по биометрии; false — не подтвердили (окно можно вызвать снова).
+  Future<bool> unlock() async {
+    if (!await bio.confirm('Вход в MSLU App')) return false;
+    gate = me != null ? Gate.app : Gate.loading; // вернулись из фона — данные уже в памяти
+    notifyListeners();
+    await refresh();
+    _timer?.cancel();
+    _timer = Timer.periodic(pollEvery, (_) => refresh());
+    return true;
+  }
+
+  /// Включить вход по биометрии — только подтвердив её сейчас (чтобы не запереть себя).
+  Future<void> setBio(bool on) async {
+    if (on && !await bio.confirm('Включить вход ${bioName(bioKind)}')) return;
+    await setPref('bio', on ? '1' : '');
+    say(on ? 'Теперь вход ${bioName(bioKind)}' : 'Вход ${bioName(bioKind)} выключен');
   }
 
   Future<String?> signIn(String login, String password) async {
@@ -102,6 +139,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> signOut({Gate to = Gate.login}) async {
     _timer?.cancel();
+    await _prefs?.remove('mslu-bio'); // вышли — следующий вход паролем, биометрию включают заново
     await api.logout();
     _reset();
     gate = to;
@@ -163,7 +201,7 @@ class AppState extends ChangeNotifier {
       if (_tick++ % 5 == 0) changed = await _loadSlow() || changed;
       netDown = false;
       lastOk = Clock.now();
-      if (gate != Gate.app) { gate = Gate.app; changed = true; }
+      if (gate != Gate.app && gate != Gate.locked) { gate = Gate.app; changed = true; } // запрос, начатый до блокировки, её не снимает
     } on ApiError catch (e) {
       changed = true;
       if (e.ended) {
@@ -301,5 +339,5 @@ class AppState extends ChangeNotifier {
   }
 
   @override
-  void dispose() { _timer?.cancel(); super.dispose(); }
+  void dispose() { _timer?.cancel(); _life?.dispose(); super.dispose(); }
 }

@@ -158,6 +158,7 @@ class Note {
 
   /// Иконка и цвет по смыслу. Лучше брать тип с сервера; пока, как на стенде, частично по тексту.
   (String, String) get look {
+    if (type == 'app_update') return ('up', 'ok');
     if (type == 'document') return ('doc', 'blue');
     if (type == 'announcement') return ('mega', 'blue');
     final t = title.toLowerCase();
