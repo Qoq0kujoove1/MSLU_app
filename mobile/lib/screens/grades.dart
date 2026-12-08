@@ -300,15 +300,17 @@ class _ExamCalendarState extends State<_ExamCalendar> with SingleTickerProviderS
                       for (final e in list) _EvRow(e: e, past: e.day.compareTo(tk) < 0),
                       if (day == null && (undated[m] ?? const []).isNotEmpty) ...[
                         Padding(padding: const EdgeInsets.fromLTRB(2, 6, 2, 8), child: Text('Дата появится позже', style: Fonts.sans(13, w: 600, color: c.ink3))),
-                        Wrap(spacing: 6, runSpacing: 6, children: [
+                        // строками, а не «таблетками»: длинное название (госэкзамен, ВКР) переносится, а не вылезает за край
+                        ListBox(margin: EdgeInsets.zero, children: [
                           for (final i in undated[m]!)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(999), border: Border.all(color: c.line)),
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                Container(width: 7, height: 7, decoration: BoxDecoration(color: _controlColor(c, i.control), shape: BoxShape.circle)),
-                                const SizedBox(width: 6),
-                                Text('${i.subject} · ${(_controlName[i.control] ?? '').toLowerCase()}', style: Fonts.sans(12.5, w: 500, color: c.ink2)),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                              child: Row(children: [
+                                Container(width: 8, height: 8, decoration: BoxDecoration(color: _controlColor(c, i.control), shape: BoxShape.circle)),
+                                const SizedBox(width: 10),
+                                Expanded(child: Text(i.subject, maxLines: 2, overflow: TextOverflow.ellipsis, style: Fonts.sans(14, w: 500, color: c.ink, height: 1.3))),
+                                const SizedBox(width: 8),
+                                _ControlChip(i.control),
                               ]),
                             ),
                         ]),
@@ -435,6 +437,21 @@ class _Plan extends StatelessWidget {
             : 'Даты экзаменов и зачётов появятся, когда вуз опубликует расписание сессии.', pad: const EdgeInsets.fromLTRB(2, 0, 2, 12)),
       for (final (n, i) in p.items.indexed) _Stagger(i: n + 1, dir: dir, child: _PlanRow(i: i)),
     ]);
+  }
+}
+
+/// Метка вида контроля: «Экзамен», «Зачёт», «Госэкзамен», «Защита ВКР»… — в одну строку, не шире своего текста.
+class _ControlChip extends StatelessWidget {
+  const _ControlChip(this.control);
+  final String control;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, col = _controlColor(c, control);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: col.withValues(alpha: .12), borderRadius: BorderRadius.circular(999)),
+      child: Text(_controlName[control] ?? control, maxLines: 1, softWrap: false, style: Fonts.sans(12, w: 700, color: col)),
+    );
   }
 }
 

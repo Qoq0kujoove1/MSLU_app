@@ -188,7 +188,8 @@ class _NowCard extends StatelessWidget {
             Ic('chev', color: c.blue),
           ])
         : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(l.room, style: Fonts.serif(44, color: live ? c.blue : c.ink, height: .9)), const SizedBox(width: 10),
+            Flexible(child: Text(l.room, maxLines: 1, overflow: TextOverflow.ellipsis, style: Fonts.serif(44, color: live ? c.blue : c.ink, height: .9))),
+            const SizedBox(width: 10),
             Expanded(child: Text('${l.place}\nаудитория${l.floorLabel.isNotEmpty ? ', ${l.floorLabel}' : ''}', style: Fonts.sans(14, color: c.ink2, height: 1.3))),
             Ic('chev', color: c.blue),
           ]);
