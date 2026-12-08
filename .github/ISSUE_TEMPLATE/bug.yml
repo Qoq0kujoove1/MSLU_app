@@ -1,0 +1,26 @@
+name: Ошибка
+description: Что-то работает не так, как должно
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось
+      description: Что вы сделали, что ожидали увидеть и что увидели на самом деле.
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Экран или раздел
+      placeholder: Главная, Пары, Оценки, ДЗ, Профиль, карта…
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Где
+      options: [Android, iPhone (веб-версия), Браузер на компьютере, Стенд / сервер]
+  - type: textarea
+    id: shots
+    attributes:
+      label: Скриншоты
+      description: Перетащите картинки сюда.
