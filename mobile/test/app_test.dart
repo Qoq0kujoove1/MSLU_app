@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mslu_app/core/perf.dart';
+import 'package:mslu_app/core/time.dart';
 import 'package:mslu_app/data/api.dart';
 import 'package:mslu_app/data/app_state.dart';
 import 'package:mslu_app/data/biometric.dart';
@@ -111,7 +112,10 @@ void main() {
     expect(find.text('Философия'), findsWidgets);
     expect(find.textContaining('Дальше сегодня', findRichText: true), findsOneWidget);
     expect(find.text('Стилистика'), findsOneWidget);
-    expect(find.textContaining('Задания и экзамены', findRichText: true), findsOneWidget);
+    // задания и экзамены — отдельными блоками
+    expect(find.textContaining(RegExp(r'^Задания'), findRichText: true), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Экзамены$'), findRichText: true), findsOneWidget);
+    expect(find.text('Экзамены не назначены'), findsOneWidget);
     expect(find.text('Реферат'), findsOneWidget);
     expect(find.text('2'), findsWidgets); // непрочитанные
     await done(t, st);
@@ -275,5 +279,38 @@ void main() {
     await t.runAsync(() => st2.signOut());
     expect(st2.bioOn, isFalse);
     await done(t, st2);
+  });
+
+  testWidgets('«Пары»: листание пальцем в обе стороны — день, неделя, месяц', (t) async {
+    final (st, _) = await boot(t);
+    await signIn(t, st);
+    await t.tap(find.text('Пары'));
+    await t.pump(const Duration(milliseconds: 400));
+    String skip(String k, int dir) => weekdayIdx(k) == 6 ? addDays(k, dir) : k;
+    Future<void> swipe(double dx) async {
+      final g = await t.startGesture(const Offset(200, 700));
+      for (var i = 0; i < 12; i++) { await g.moveBy(Offset(dx / 12, 0)); await t.pump(const Duration(milliseconds: 16)); }
+      await g.up();
+      await t.pump(const Duration(milliseconds: 300)); // старая лента уезжает…
+      await t.pump(const Duration(milliseconds: 400)); // …новая въезжает
+    }
+    final today = todayKey(), next = skip(addDays(today, 1), 1);
+    expect(find.text(dayLabel(today)), findsOneWidget);
+    await swipe(-200); // влево — следующий день
+    expect(find.text(dayLabel(next)), findsOneWidget);
+    await swipe(200); // вправо — обратно
+    expect(find.text(dayLabel(today)), findsOneWidget);
+    await swipe(-40); // коротко — пружиной на место
+    expect(find.text(dayLabel(today)), findsOneWidget);
+
+    await t.tap(find.text('Месяц'));
+    await t.pump(const Duration(milliseconds: 400));
+    final m = monthIdx(today);
+    expect(find.textContaining(monthsN[m]), findsOneWidget);
+    await swipe(-200);
+    expect(find.textContaining(monthsN[(m + 1) % 12]), findsOneWidget);
+    await swipe(200);
+    expect(find.textContaining(monthsN[m]), findsOneWidget);
+    await done(t, st);
   });
 }
