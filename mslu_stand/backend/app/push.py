@@ -1,4 +1,4 @@
-"""Отправка push из notification_outbox (docs/review-answers.md, разделы 8 и 10).
+"""Отправка push из notification_outbox.
 
 Цикл доставки (deliver_once), отдельным потоком в Sync worker:
 1. expand_outbox — новая строка очереди раскладывается на доставки, по одной на

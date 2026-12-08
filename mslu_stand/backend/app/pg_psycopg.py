@@ -1,6 +1,6 @@
 """Драйвер по умолчанию: psycopg 3 (и psycopg_pool для API).
 
-Таймауты задаются при подключении (docs/review-answers.md, раздел 7):
+Таймауты задаются при подключении:
 connect_timeout, statement_timeout и idle_in_transaction_session_timeout.
 Ошибки psycopg переводятся в DbTimeout / DbUnavailable / DbBusy из app.db,
 чтобы остальной код не зависел от драйвера.

@@ -243,7 +243,7 @@ def make_routes(db, cache=None):
         return {"unread": 0}
 
     def healthz(request, body):
-        """ok / degraded (200) / fail (503, база недоступна). Раздел 9 docs/review-answers.md:
+        """ok / degraded (200) / fail (503, база недоступна). Проверяется:
         пульс воркера, возраст данных групп с парами сегодня, источник, доля групп со сбоем."""
         try:
             with db.session():

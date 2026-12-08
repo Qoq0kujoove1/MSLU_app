@@ -1,5 +1,5 @@
 // node architecture-diagram.js <out.svg> <out.png>
-// v3 (2026-11-17, правки по docs/review-answers.md): шаблоны расписания, Web Push, шаг 12 — сверка с AD.
+// v3 (2026-11-17): шаблоны расписания, Web Push, шаг 12 — сверка с AD.
 const fs = require('fs');
 const puppeteer = require('puppeteer-core');
 const W = 2780, H = 1420;

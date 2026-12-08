@@ -1,4 +1,4 @@
-"""Sync worker — отдельный сервис (docs/review-answers.md, разделы 6, 8, 9).
+"""Sync worker — отдельный сервис.
 
 Запуск:            python -m app.worker
 Проверка Docker:   python -m app.worker --check   (код 0 — пульс этого контейнера свежий)

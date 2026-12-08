@@ -3,7 +3,7 @@
 Как и /api/v1/schedule, читает только нашу БД. В МГЛУ уходит одно:
 заявка на справку. API кладёт её в document_requests, Sync worker передаёт в
 вуз (send_document_requests). Статуса и PDF у нас нет: справку готовит и
-выдаёт МГЛУ (docs/review-answers.md, раздел 3).
+выдаёт МГЛУ.
 """
 import datetime as dt
 import logging
