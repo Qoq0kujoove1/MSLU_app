@@ -3,6 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
+import { setStudyDay, realTime } from './studyday.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,6 +28,7 @@ const serverNow = async () => (await get('/stand/overview')).clock.now;
 
 before(async () => {
   await post('/stand/reset', {});
+  await setStudyDay(BASE);
   browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-first-run'] });
   page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 900 });
@@ -35,6 +37,7 @@ before(async () => {
 });
 
 after(async () => {
+  await realTime(BASE);
   await post('/stand/reset', {});
   await browser?.close();
 });
