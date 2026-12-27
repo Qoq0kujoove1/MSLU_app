@@ -91,7 +91,7 @@ powershell -ExecutionPolicy Bypass -File tools\check_phone.ps1
 ```
 docker compose run --rm app python -m pytest -q /srv/tests
 ```
-Должно быть `117 passed`.
+Должно быть `130 passed`.
 
 ## Новая версия стенда
 
