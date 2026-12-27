@@ -2,6 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
+import { setStudyDay, realTime } from './studyday.mjs';
 
 const BASE = process.env.MSLU_URL || 'http://127.0.0.1:8000';
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -25,6 +26,7 @@ const openAny = () => page.evaluate(() => { const l = LV.lessons.find((x) => !x.
 const viewVisible = () => page.$eval('#view', (v) => getComputedStyle(v).visibility === 'visible');
 
 before(async () => {
+  await setStudyDay(BASE);
   browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-first-run'] });
   page = await browser.newPage();
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
@@ -35,7 +37,7 @@ before(async () => {
   await wait(2500);
 });
 
-after(async () => { await browser?.close(); });
+after(async () => { await realTime(BASE); await browser?.close(); });
 
 test('верх экрана в цвет фона: под строкой состояния, цвет следует за темой приложения', async () => {
   const s = await page.evaluate(() => {
