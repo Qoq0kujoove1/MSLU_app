@@ -184,17 +184,16 @@ def now():
 
 
 def semester_now(db):
-    """«Сейчас» на часах стенда внутри семестра фикстур: вне семестра часы сдвигаются на 17 ноября 10:00.
+    """«Сейчас» на часах стенда — всегда 17 ноября учебного года, 10:00.
 
-    Нужна тестам, которые идут через fixtures.ensure_fixtures: шаблоны дают занятия
-    только в учебные дни. Часы стенда сбрасывает CLEAN_SQL.
+    Нужна тестам, которые идут через fixtures.ensure_fixtures: шаблоны дают занятия только в учебные
+    дни, а тестам нужны ещё и недели впереди. От даты запуска (воскресенье, каникулы, конец семестра)
+    результат не зависит. Часы стенда сбрасывает CLEAN_SQL.
     """
     from app import fixtures
-    today = clock.real_now().date()
-    y = fixtures.academic_year(today)
-    if not any(p[2] <= today <= p[3] for p in fixtures.periods(y)) or today.isoweekday() == 7:
-        target = dt.datetime(y, 11, 17, 10, 0, tzinfo=clock.MSK)
-        clock.set_offset(db, (target - clock.real_now()).total_seconds())
+    y = fixtures.academic_year(clock.real_now().date())
+    target = dt.datetime(y, 11, 17, 10, 0, tzinfo=clock.MSK)
+    clock.set_offset(db, (target - clock.real_now()).total_seconds())
     return clock.now(db)
 
 
