@@ -1,0 +1,6 @@
+schema: spec-driven
+
+context: |
+  MSLU App: приложение студента МГЛУ. Flutter, Python (Starlette), PostgreSQL.
+  Требования заинтересованных сторон: docs/strs.md. Требования к программе: docs/srs.md.
+  Рабочий прототип на тестовых данных.
