@@ -8,7 +8,6 @@ from urllib.parse import urlsplit
 from PIL import Image
 
 from app import avatar
-from conftest import call
 
 ELENA = "?as=elena.smirnova@example.test"
 
@@ -29,6 +28,22 @@ def send(base_url, path, method="GET", data=None, headers=None, token=None):
             return r.status, r.read(), r.headers
     except urllib.error.HTTPError as e:
         return e.code, e.read(), e.headers
+
+
+def declare(base_url, path, method, length, content_type):
+    """Только заголовки с заявленным Content-Length, тело не отправляется: ответ возможен, лишь если сервер
+    отказал до чтения. С телом сервер закрыл бы соединение раньше, чем клиент его дошлёт, и тест иногда падал бы."""
+    u = urlsplit(base_url)
+    c = http.client.HTTPConnection(u.hostname, u.port, timeout=10)
+    try:
+        c.putrequest(method, path)
+        c.putheader("Content-Type", content_type)
+        c.putheader("Content-Length", str(length))
+        c.endheaders()
+        r = c.getresponse()
+        return r.status, r.read()
+    finally:
+        c.close()
 
 
 def test_upload_is_reencoded_to_jpeg_256_and_only_owner_sees_it(db, base_url):
@@ -62,8 +77,7 @@ def test_exif_and_gps_are_stripped_and_appended_payload_dropped(db, base_url):
 
 
 def test_too_large_body_rejected_before_reading(db, base_url):
-    big = b"\xff" * (avatar.MAX_UPLOAD + 1)
-    status, body, _ = send(base_url, "/api/v1/me/avatar", "PUT", big, {"Content-Type": "image/jpeg"})
+    status, body = declare(base_url, "/api/v1/me/avatar", "PUT", avatar.MAX_UPLOAD + 1, "image/jpeg")
     assert status == 413 and b"TOO_LARGE" in body
     # заявили мало, а шлём кусками без Content-Length: всё равно обрывается на лимите
     u = urlsplit(base_url)
@@ -71,13 +85,8 @@ def test_too_large_body_rejected_before_reading(db, base_url):
     c.putrequest("PUT", "/api/v1/me/avatar")
     c.putheader("Transfer-Encoding", "chunked")
     c.endheaders()
-    chunk = b"\x00" * 65536
-    try:
-        for _ in range(12):   # 768 КБ
-            c.send(b"%x\r\n%s\r\n" % (len(chunk), chunk))
-        c.send(b"0\r\n\r\n")
-    except (BrokenPipeError, ConnectionResetError):
-        pass   # сервер уже ответил и закрыл соединение — тоже правильно
+    for size in (avatar.MAX_UPLOAD, 1):   # ровно на байт больше лимита; конца тела нет — сервер его не ждёт
+        c.send(b"%x\r\n%s\r\n" % (size, b"\x00" * size))
     r = c.getresponse()
     assert r.status == 413
     c.close()
@@ -125,5 +134,5 @@ def test_needs_login_in_production_and_blocked_account(db, base_url, prod_url):
 
 
 def test_json_endpoints_have_body_limit(db, base_url):
-    status, body, _ = call(base_url, "/api/v1/homework", "POST", {"text": "x" * 70000, "days": 1})
-    assert status == 413 and body["error"]["code"] == "TOO_LARGE"
+    status, body = declare(base_url, "/api/v1/homework", "POST", 70000, "application/json")
+    assert status == 413 and b"TOO_LARGE" in body
